@@ -9,6 +9,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
@@ -46,7 +47,7 @@ class UserPartialUpdateTest extends IntegrationTestSupport {
             Integer score = jdbc.queryForObject("SELECT trust_score FROM users WHERE id = ?", Integer.class, id);
             assertThat(score).isEqualTo(620);
             // 덮지 않는 것만큼 쓸 것은 쓰는지도 본다 — 바뀐 칸만 쓰다가 로그인 시각까지 빠뜨리면 안 된다.
-            assertThat(jdbc.queryForObject("SELECT last_login_at FROM users WHERE id = ?", Instant.class, id)).isNotNull();
+            assertThat(jdbc.queryForObject("SELECT last_login_at FROM users WHERE id = ?", LocalDateTime.class, id)).isNotNull();
         } finally {
             userRepository.deleteById(id);
         }
