@@ -29,6 +29,7 @@ class LoginAttemptStoreTest extends IntegrationTestSupport {
     void lockEscalatesAfterEachUnlock() {
         String account = "acct-" + UUID.randomUUID();
         String lockKey = "auth:login-lock:v1:" + account + ":" + IP;
+        String countKey = "auth:login-fail:v1:" + account + ":" + IP;
         for (int attempt = 1; attempt <= 4; attempt++) {
             store.recordFailure(account, IP);
         }
@@ -41,6 +42,9 @@ class LoginAttemptStoreTest extends IntegrationTestSupport {
             assertThat(redisTemplate.getExpire(lockKey, TimeUnit.SECONDS))
                     .as("%d분 잠금", minutes)
                     .isBetween(minutes * 60 - 5, minutes * 60);
+
+            // 횟수는 가장 긴 잠금(15분)보다 오래 살아야 한다. 같이 사라지면 원래 결함(1분 상한)이 돌아온다.
+            assertThat(redisTemplate.getExpire(countKey, TimeUnit.SECONDS)).isGreaterThan(15 * 60L);
 
             // 잠금이 끝난 순간. 실패 횟수는 남아 있어야 다음 실패가 더 길게 잠긴다.
             assertThat(redisTemplate.delete(lockKey)).isTrue();
