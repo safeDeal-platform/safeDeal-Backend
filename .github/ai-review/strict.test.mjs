@@ -311,10 +311,11 @@ test('M5 REVIEWED 줄이 중복이면 형식 오류로 알린다', () => {
   assert.equal(gaps.reviewed_format_error, true);
 });
 
-test('M5 CLI: incomplete_review면 stderr에 evidence_gaps를 남기고, 판정 출력은 그대로', () => {
+// 2026-11-30 재민 결정(A안): CLI 로그 줄은 DIAG 진단으로 대체했다. 같은 사실("A가 REVIEWED에 없음")을 새 형식으로 확인한다.
+test('M5 CLI: incomplete_review면 stderr에 빠진 파일을 남기고, 판정 출력은 그대로 (DIAG로 대체)', () => {
   const r = conclude([...counts(0, 0, 0), `VERDICT[${N}]: PASS`]);
-  assert.match(r.err, /^::warning::evidence_gaps=\{.*"missing_reviewed":\["src\/A\.java"\]/m);
-  assert.doesNotMatch(r.out, /evidence_gaps/);
+  assert.match(r.err, /^evidence_missing=src\/A\.java$/m);
+  assert.doesNotMatch(r.out, /evidence_/);
 });
 
 test('M5 CLI: PASS면 evidence_gaps를 남기지 않는다', () => {

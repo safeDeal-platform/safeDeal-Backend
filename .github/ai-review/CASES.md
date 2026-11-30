@@ -159,7 +159,7 @@ claude-code-action은 PR의 `ai-review.yml`이 기본 브랜치(dev)와 한 글�
 
 | # | 결정 |
 |---|---|
-| M5 | incomplete_review일 때 stderr 로그에 `evidence_gaps=<JSON>`(필요한 파일 수, REVIEWED 형식 오류 여부, 빠진·없는 REVIEWED 경로, Read하지 않은 파일)을 남긴다. 배경: #57에서 두 번 연속 incomplete_review였으나 어느 조건인지 알 수 없었다. 판정·출력 줄·GITHUB_OUTPUT은 그대로 |
+| M5 | incomplete_review일 때 stderr 로그에 `evidence_gaps=<JSON>`(필요한 파일 수, REVIEWED 형식 오류 여부, 빠진·없는 REVIEWED 경로, Read하지 않은 파일)을 남긴다. 배경: #57에서 두 번 연속 incomplete_review였으나 어느 조건인지 알 수 없었다. 판정·출력 줄·GITHUB_OUTPUT은 그대로. **2026-11-30 DIAG로 대체**(재민 결정 A안): CLI의 `evidence_gaps` 로그 줄은 DIAG의 `::warning::` 1줄 + `evidence_` 상세 줄로 바뀌었고, `evidenceGaps()` 함수 export와 단위 테스트 2개는 그대로 둔다 |
 
 ## ToolSearch 허용 (재민 승인, 2026-11-15 — "Allow it")
 
