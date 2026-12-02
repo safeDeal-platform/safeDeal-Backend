@@ -7,6 +7,7 @@ import com.safedeal.domain.listing.entity.ListingStatus;
 import lombok.RequiredArgsConstructor;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 
 import static com.safedeal.domain.listing.entity.QListing.listing;
@@ -40,6 +41,26 @@ public class ListingQueryRepositoryImpl implements ListingQueryRepository {
                         afterCursor(c.lastCreatedAt(), c.lastId()))
                 .orderBy(listing.createdAt.desc(), listing.id.desc())
                 .limit(c.size() + 1L)
+                .fetch();
+    }
+
+    /**
+     * 판매자 조건은 커서와 무관하게 항상 건다 — 커서는 클라이언트가 고쳐 보낼 수 있어서, 남의 매물 id·시각을
+     * 넣은 커서로도 "어디서부터"만 바뀌고 누구의 매물인지는 바뀌지 않아야 한다(ML-16).
+     * 상태 값과 무관하게 deleted_at이 찬 행은 뺀다(ML-24).
+     */
+    @Override
+    public List<Listing> findSellerPage(Long sellerId, Collection<ListingStatus> statuses,
+                                        Instant lastCreatedAt, Long lastId, int size) {
+        return queryFactory
+                .selectFrom(listing)
+                .where(
+                        listing.sellerId.eq(sellerId),
+                        listing.deletedAt.isNull(),
+                        listing.status.in(statuses),
+                        afterCursor(lastCreatedAt, lastId))
+                .orderBy(listing.createdAt.desc(), listing.id.desc())
+                .limit(size + 1L)
                 .fetch();
     }
 
