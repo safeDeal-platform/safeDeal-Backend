@@ -122,16 +122,68 @@ class PasswordResetServiceTest extends IntegrationTestSupport {
     }
 
     @Test
-    @DisplayName("비밀번호가 없는 소셜 전용 계정은 링크로 비밀번호를 만들 수 없다")
-    void oauthOnlyAccountCannotReset() {
-        String raw = SecureToken.generate();
-        seedToken(raw);
+    @DisplayName("소셜 전용 계정은 설정 링크로 비밀번호를 처음 만든다 (설정 링크는 로그인한 본인 요청으로만 발급)")
+    void oauthOnlyAccountSetsPasswordWithLink() {
         jdbc.update("update users set password_hash = null where id = ?", user.getId());
 
-        assertThatThrownBy(() -> passwordResetService.resetPassword(raw, "newPassword1"))
-                .matches(PasswordResetServiceTest::isInvalidResetToken);
+        passwordResetService.requestSetup(user.getId(), "127.0.0.1");
+        passwordResetService.resetPassword(mailSender.tokenFromLastMailTo(user.getEmail()), "newPassword1");
 
+        assertThat(passwordEncoder.matches("newPassword1", storedPasswordHash())).isTrue();
+    }
+
+    @Test
+    @DisplayName("설정 요청은 설정 안내 메일로 30분짜리 링크 1개를 보낸다")
+    void setupRequestMailsLink() {
+        jdbc.update("update users set password_hash = null where id = ?", user.getId());
+
+        passwordResetService.requestSetup(user.getId(), "127.0.0.1");
+
+        var mail = mailSender.lastTo(user.getEmail()).orElseThrow();
+        assertThat(mail.subject()).isEqualTo("[SafeDeal] 비밀번호 설정 안내");
+        assertThat(mail.body()).contains("/auth/password/reset?token=");
+        assertThat(passwordResetTokenRepository.count()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("설정 요청을 다시 하면 이전 설정 링크는 쓸 수 없다")
+    void newSetupRequestInvalidatesPreviousLink() {
+        jdbc.update("update users set password_hash = null where id = ?", user.getId());
+        passwordResetService.requestSetup(user.getId(), "127.0.0.1");
+        String first = mailSender.tokenFromLastMailTo(user.getEmail());
+        passwordResetService.requestSetup(user.getId(), "127.0.0.1");
+
+        assertThatThrownBy(() -> passwordResetService.resetPassword(first, "newPassword1"))
+                .matches(PasswordResetServiceTest::isInvalidResetToken);
         assertThat(storedPasswordHash()).isNull();
+    }
+
+    @Test
+    @DisplayName("이미 비밀번호가 있는 계정의 설정 요청은 AUTH017이고 링크·메일을 만들지 않는다")
+    void setupRequestRejectsAccountWithPassword() {
+        assertThatThrownBy(() -> passwordResetService.requestSetup(user.getId(), "127.0.0.1"))
+                .matches(t -> t instanceof BusinessException e && e.getErrorCode() == AuthErrorCode.PASSWORD_ALREADY_SET);
+
+        assertThat(passwordResetTokenRepository.count()).isZero();
+        assertThat(mailSender.lastTo(user.getEmail())).isEmpty();
+    }
+
+    @Test
+    @DisplayName("설정 요청은 계정당 3통까지고 넘으면 AUTH010, 메일 없음 - 남이 재설정 요청으로 한도를 깎을 수 없다")
+    void setupRequestHasOwnPerAccountLimit() {
+        jdbc.update("update users set password_hash = null where id = ?", user.getId());
+        // 비로그인 재설정 요청으로 주소 한도(3)를 다 써도 설정 요청은 막히지 않는다.
+        for (int i = 0; i < 3; i++) {
+            passwordResetService.requestReset(user.getEmail(), "127.0.0.1");
+        }
+        for (int i = 0; i < 3; i++) {
+            passwordResetService.requestSetup(user.getId(), "127.0.0.1");
+        }
+        mailSender.clear();
+
+        assertThatThrownBy(() -> passwordResetService.requestSetup(user.getId(), "127.0.0.1"))
+                .matches(t -> t instanceof BusinessException e && e.getErrorCode() == AuthErrorCode.TOO_MANY_MAIL_REQUESTS);
+        assertThat(mailSender.lastTo(user.getEmail())).isEmpty();
     }
 
     @Test
@@ -144,7 +196,7 @@ class PasswordResetServiceTest extends IntegrationTestSupport {
         verify(passwordResetTokenRepository, never()).markAllUsedByUserId(anyLong(), any(Instant.class));
         assertThat(passwordResetTokenRepository.count()).isZero();
         String body = mailSender.lastTo(user.getEmail()).orElseThrow().body();
-        assertThat(body).contains("소셜 로그인").doesNotContain("?token=");
+        assertThat(body).contains("소셜 로그인").contains("/login").doesNotContain("?token=");
     }
 
     @Test

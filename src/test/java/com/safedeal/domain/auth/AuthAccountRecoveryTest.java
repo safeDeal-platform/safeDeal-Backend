@@ -93,6 +93,9 @@ class AuthAccountRecoveryTest {
     @Autowired
     StringRedisTemplate redisTemplate;
 
+    @Autowired
+    org.springframework.jdbc.core.JdbcTemplate jdbc;
+
     private static int sequence = 0;
 
     private static String unique(String prefix) {
@@ -300,6 +303,33 @@ class AuthAccountRecoveryTest {
         assertThat(forRegistered).isEqualTo(forUnregistered);
         assertThat(mailSender.sentTo(registered)).hasSize(1);
         assertThat(mailSender.sentTo(unregistered)).isEmpty();
+    }
+
+    // ---------- 소셜 가입 계정 비밀번호 설정 ----------
+
+    @Test
+    @DisplayName("소셜 전용 계정은 로그인 후 설정 링크를 받아 비밀번호를 만들고, 이후 비밀번호로도 로그인된다")
+    void oauthOnlyAccountSetsPasswordViaMailLink() throws Exception {
+        // 비로그인 호출은 막는다 - 링크는 로그인한 본인의 메일함으로만 가야 한다.
+        mockMvc.perform(post("/api/auth/password/setup-request"))
+                .andExpect(status().isUnauthorized());
+
+        String email = unique("setup") + "@test.com";
+        String access = accessTokenOf(signup(email, unique("설정")));
+        jdbc.update("update users set password_hash = null where email = ?", email);
+        mailSender.clear();
+
+        mockMvc.perform(post("/api/auth/password/setup-request")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + access))
+                .andExpect(status().isOk());
+        reset(mailSender.tokenFromLastMailTo(email), "new-password-1234").andExpect(status().isOk());
+
+        login(email, "new-password-1234").andExpect(status().isOk());
+        // 설정이 끝난 뒤 다시 요청하면 409 AUTH017.
+        mockMvc.perform(post("/api/auth/password/setup-request")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + access))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("AUTH017"));
     }
 
     // ---------- D-15 재설정 링크 단일화 ----------

@@ -57,6 +57,14 @@ public class MailSendRateLimiter {
         return allow("verify:user:" + userId, PER_ADDRESS_LIMIT);
     }
 
+    /**
+     * 소셜 가입 계정의 비밀번호 설정 링크. 로그인이 필요한 API라 계정 단위로만 센다 — 재설정 요청과
+     * 주소 키를 나눠 쓰면 비로그인 공격자가 피해자 이메일로 재설정을 눌러 설정 요청을 막을 수 있다.
+     */
+    public boolean allowPasswordSetupRequest(Long userId) {
+        return allow("setup:user:" + userId, PER_ADDRESS_LIMIT);
+    }
+
     private boolean allow(String suffix, int limit) {
         try {
             Long count = redisTemplate.execute(
