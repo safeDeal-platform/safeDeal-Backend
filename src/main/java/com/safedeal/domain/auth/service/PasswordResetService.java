@@ -98,15 +98,16 @@ public class PasswordResetService {
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public void requestSetup(Long userId, String clientIp) {
-        // 잠금 조회를 맨 처음 한다 — 잠금 전에 엔티티를 읽어 두면 영속성 컨텍스트가 그 옛 값을 돌려줘,
+        // 한도는 잠금 전에 센다 — Redis가 느려져도 유저 행을 붙잡고 기다리지 않게. 키가 userId뿐이라 조회가 필요 없다.
+        if (!mailSendRateLimiter.allowPasswordSetupRequest(userId)) {
+            throw new BusinessException(AuthErrorCode.TOO_MANY_MAIL_REQUESTS);
+        }
+        // 엔티티 조회는 잠금 조회로 처음 한다 — 잠금 전에 엔티티를 읽어 두면 영속성 컨텍스트가 그 옛 값을 돌려줘,
         // 잠금을 기다리는 사이 다른 탭에서 설정이 끝난 것을 못 본다. 이 잠금이 "최신 링크 1개"도 지킨다.
         User user = userRepository.findForPasswordResetUpdate(userId)
                 .orElseThrow(() -> new BusinessException(AuthErrorCode.INVALID_TOKEN));
         if (user.hasPassword()) {
             throw new BusinessException(AuthErrorCode.PASSWORD_ALREADY_SET);
-        }
-        if (!mailSendRateLimiter.allowPasswordSetupRequest(user.getId())) {
-            throw new BusinessException(AuthErrorCode.TOO_MANY_MAIL_REQUESTS);
         }
 
         String link = issueLink(user);
