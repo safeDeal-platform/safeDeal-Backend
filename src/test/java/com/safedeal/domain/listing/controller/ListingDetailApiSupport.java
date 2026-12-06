@@ -10,6 +10,9 @@ import com.safedeal.domain.user.repository.UserRepository;
 import com.safedeal.global.security.JwtTokenProvider;
 import com.safedeal.global.util.PublicId;
 import com.safedeal.testsupport.IntegrationTestSupport;
+import jakarta.persistence.EntityManagerFactory;
+import org.hibernate.SessionFactory;
+import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.AfterEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -54,6 +57,8 @@ abstract class ListingDetailApiSupport extends IntegrationTestSupport {
     @Autowired JwtTokenProvider tokenProvider;
     @Autowired JdbcTemplate jdbc;
     @Autowired ObjectMapper objectMapper;
+    /** {@link #hibernateStatementsDuring} 전용. 하위 클래스의 같은 타입 필드와 이름이 겹치지 않게 따로 둔다. */
+    @Autowired EntityManagerFactory statisticsEntityManagerFactory;
 
     private final List<Long> createdUserIds = new ArrayList<>();
     private final List<Long> createdListingIds = new ArrayList<>();
@@ -148,5 +153,34 @@ abstract class ListingDetailApiSupport extends IntegrationTestSupport {
     @SuppressWarnings("unchecked")
     Map<String, Object> sellerOf(MvcResult result) throws Exception {
         return (Map<String, Object>) dataOf(result).get("seller");
+    }
+
+    // ── 문장 수 ────────────────────────────────────────────
+
+    interface StatementRequest {
+        void run() throws Exception;
+    }
+
+    /**
+     * 요청 하나 동안 Hibernate가 준비한 JDBC 문장 수(Hibernate Statistics). 컨텍스트가 공유되므로 끝나면 원래
+     * 켜짐 여부로 되돌린다.
+     *
+     * <p><b>한계:</b> Hibernate(JPA·JPQL·네이티브 쿼리)를 거친 문장만 센다. 같은 요청 안에서 JdbcTemplate으로
+     * 직접 던진 SQL은 세지 않으므로, 그런 경로가 섞이면 이 숫자는 실제보다 적다.
+     *
+     * <p>기존 FavoriteListHidingApiTest·ListingDetailApiTest는 각자 private 도우미를 그대로 쓴다. 람다 인자
+     * 오버로드가 모호해지지 않도록 이름을 다르게 지었다.
+     */
+    long hibernateStatementsDuring(StatementRequest request) throws Exception {
+        Statistics statistics = statisticsEntityManagerFactory.unwrap(SessionFactory.class).getStatistics();
+        boolean before = statistics.isStatisticsEnabled();
+        statistics.setStatisticsEnabled(true);
+        statistics.clear();
+        try {
+            request.run();
+            return statistics.getPrepareStatementCount();
+        } finally {
+            statistics.setStatisticsEnabled(before);
+        }
     }
 }

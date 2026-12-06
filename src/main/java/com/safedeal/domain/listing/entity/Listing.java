@@ -13,6 +13,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import jakarta.persistence.Version;
@@ -56,7 +57,9 @@ import java.time.LocalDate;
                         columnList = "status, created_at, id"),
                 @Index(name = "idx_listings_category_status_created",
                         columnList = "category_id, status, created_at, id"),
-                @Index(name = "idx_listings_seller", columnList = "seller_id, status")
+                // 내 매물 목록(GET /api/users/me/listings): 판매자 + 상태 필터 + 등록 최신순 커서 (Q9)
+                @Index(name = "idx_listings_seller",
+                        columnList = "seller_id, status, created_at, id")
         })
 public class Listing extends MutableEntity {
 
@@ -149,6 +152,13 @@ public class Listing extends MutableEntity {
     @Column(name = "deleted_at")
     private Instant deletedAt;
 
+    /**
+     * 상태가 마지막으로 바뀐 시각(Q3). 등록 때는 created_at과 같고, 판매완료·되돌리기·삭제 벌크 UPDATE가
+     * 처리 시각으로 함께 바꾼다. 벌크 UPDATE는 엔티티 콜백을 타지 않으므로 각 쿼리가 직접 채운다.
+     */
+    @Column(name = "status_changed_at", nullable = false)
+    private Instant statusChangedAt;
+
     private Listing(String publicId, Long sellerId, String title, String description, int price,
                     Category category, ItemCondition itemCondition,
                     String regionSido, String regionSigungu, ListingStatus status) {
@@ -195,6 +205,17 @@ public class Listing extends MutableEntity {
                 : ListingStatus.ACTIVE;
         return new Listing(publicId, sellerId, title.strip(), description, price, category,
                 itemCondition, regionSido.strip(), regionSigungu.strip(), initial);
+    }
+
+    /**
+     * 등록 시 status_changed_at = created_at. created_at은 감사 리스너(@CreatedDate)가 채우는데, JPA는
+     * {@code @EntityListeners}의 콜백을 엔티티 자신의 콜백보다 먼저 부르므로 여기서는 이미 값이 있다.
+     */
+    @PrePersist
+    void initStatusChangedAt() {
+        if (statusChangedAt == null) {
+            statusChangedAt = getCreatedAt();
+        }
     }
 
     public boolean isOwnedBy(Long userId) {

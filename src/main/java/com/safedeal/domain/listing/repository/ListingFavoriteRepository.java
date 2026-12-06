@@ -10,6 +10,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -93,6 +94,14 @@ public interface ListingFavoriteRepository extends JpaRepository<ListingFavorite
     /** 매물의 찜 수. listings를 조인하지 않고 idx_listing_favorites_listing 인덱스만 탄다. */
     @Query("SELECT COUNT(f) FROM ListingFavorite f WHERE f.listing.id = :listingId")
     long countByListingId(@Param("listingId") Long listingId);
+
+    /**
+     * 여러 매물의 찜 수를 한 문장으로 센다(내 매물 목록, ML-33·ML-41). 항목마다
+     * {@link #countByListingId}를 부르면 페이지 크기만큼 쿼리가 늘어난다(N+1). 찜이 0건인 매물은 행이 없다.
+     */
+    @Query("SELECT new com.safedeal.domain.listing.repository.ListingFavoriteCount(f.listing.id, COUNT(f)) "
+            + "FROM ListingFavorite f WHERE f.listing.id IN :listingIds GROUP BY f.listing.id")
+    List<ListingFavoriteCount> countByListingIds(@Param("listingIds") Collection<Long> listingIds);
 
     @Query("SELECT COUNT(f) > 0 FROM ListingFavorite f "
             + "WHERE f.userId = :userId AND f.listing.id = :listingId")

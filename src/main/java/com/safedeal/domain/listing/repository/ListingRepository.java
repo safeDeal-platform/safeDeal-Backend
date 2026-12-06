@@ -46,7 +46,7 @@ public interface ListingRepository extends JpaRepository<Listing, Long>, Listing
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("UPDATE Listing l "
             + "SET l.status = :soldStatus, l.soldSource = :manualSource, l.soldAt = :now, "
-            + "l.version = l.version + 1, l.updatedAt = :now "
+            + "l.version = l.version + 1, l.updatedAt = :now, l.statusChangedAt = :now "
             + "WHERE l.id = :id AND l.sellerId = :sellerId "
             + "AND l.status = :activeStatus AND l.deletedAt IS NULL")
     int markSoldByOwner(@Param("id") Long id,
@@ -66,7 +66,7 @@ public interface ListingRepository extends JpaRepository<Listing, Long>, Listing
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("UPDATE Listing l "
             + "SET l.status = :activeStatus, l.soldSource = NULL, l.soldAt = NULL, "
-            + "l.version = l.version + 1, l.updatedAt = :now "
+            + "l.version = l.version + 1, l.updatedAt = :now, l.statusChangedAt = :now "
             + "WHERE l.id = :id AND l.sellerId = :sellerId "
             + "AND l.status = :soldStatus AND l.soldSource = :manualSource "
             + "AND l.soldAt > :threshold AND l.deletedAt IS NULL")
@@ -91,7 +91,7 @@ public interface ListingRepository extends JpaRepository<Listing, Long>, Listing
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("UPDATE Listing l "
             + "SET l.status = :deletedStatus, l.deletedAt = :now, "
-            + "l.version = l.version + 1, l.updatedAt = :now "
+            + "l.version = l.version + 1, l.updatedAt = :now, l.statusChangedAt = :now "
             + "WHERE l.id = :id AND l.sellerId = :sellerId "
             + "AND l.status = :expected AND l.deletedAt IS NULL")
     int softDeleteByOwner(@Param("id") Long id,
@@ -121,9 +121,15 @@ public interface ListingRepository extends JpaRepository<Listing, Long>, Listing
                 ListingStatus.ACTIVE, ListingStatus.SOLD, SoldSource.MANUAL);
     }
 
+    /** 처리 시각을 서버 시계로 잡는다. 운영 코드는 주입된 Clock을 쓰는 4인자 판을 부른다(ML-36). */
     default int restoreManualSoldByOwner(Long id, Long sellerId, Instant threshold) {
         return restoreManualSoldByOwner(id, sellerId, threshold, Instant.now(),
                 ListingStatus.ACTIVE, ListingStatus.SOLD, SoldSource.MANUAL);
+    }
+
+    /** {@code threshold}와 {@code now}가 같은 시계에서 나와야 목록의 revertibleUntil과 판정이 어긋나지 않는다. */
+    default int restoreManualSoldByOwner(Long id, Long sellerId, Instant threshold, Instant now) {
+        return restoreManualSoldByOwner(id, sellerId, threshold, now, ListingStatus.ACTIVE, ListingStatus.SOLD, SoldSource.MANUAL);
     }
 
     default int softDeleteByOwner(Long id, Long sellerId, Instant now, ListingStatus expected) {
