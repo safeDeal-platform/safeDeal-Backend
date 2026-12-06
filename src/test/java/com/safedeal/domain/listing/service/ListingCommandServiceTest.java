@@ -23,11 +23,14 @@ import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.springframework.test.util.ReflectionTestUtils;
+import com.safedeal.testsupport.MutableClock;
 
+import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
@@ -51,10 +54,13 @@ class ListingCommandServiceTest {
     @Mock ListingRepository listingRepository;
     @Mock CategoryRepository categoryRepository;
     @Mock PublicIdGenerator publicIdGenerator;
+    /** 서비스가 처리 시각을 읽는 고정 시계(ML-36 Q2). @InjectMocks가 생성자에 Clock 인자가 있으면 이 spy를 넘긴다. */
+    @Spy Clock clock = new MutableClock(FIXED_NOW);
 
     @InjectMocks ListingCommandService listingCommandService;
 
     private static final String PUBLIC_ID = "01J3ABCDEFGHJKMNPQRSTVWXYZ";
+    private static final Instant FIXED_NOW = Instant.parse("2026-03-01T00:00:00Z");
 
     private Category leaf() {
         Category root = Category.root("DIGITAL", "디지털기기", 1);
@@ -278,7 +284,7 @@ class ListingCommandServiceTest {
     void changeStatusRoutesByAction() {
         Listing listing = ownedListing(ListingStatus.ACTIVE, 3L);
         when(listingRepository.markSoldByOwner(any(), anyLong(), any(Instant.class))).thenReturn(1);
-        when(listingRepository.restoreManualSoldByOwner(any(), anyLong(), any(Instant.class)))
+        when(listingRepository.restoreManualSoldByOwner(any(), anyLong(), any(Instant.class), any(Instant.class)))
                 .thenReturn(1);
         when(listingRepository.findByPublicId(PUBLIC_ID)).thenReturn(Optional.of(listing));
 
@@ -287,16 +293,17 @@ class ListingCommandServiceTest {
         // id와 sellerId 자리가 뒤바뀌어도 any()로는 잡히지 않으므로 값을 고정한다.
         verify(listingRepository).markSoldByOwner(eq(55L), eq(1L), any(Instant.class));
         verify(listingRepository, never())
-                .restoreManualSoldByOwner(any(), anyLong(), any(Instant.class));
+                .restoreManualSoldByOwner(any(), anyLong(), any(Instant.class), any(Instant.class));
 
         listingCommandService.changeStatus(1L, PUBLIC_ID, new ListingStatusChangeRequest(
                 ListingStatusChangeRequest.Action.RESTORE_MANUAL_SOLD));
         ArgumentCaptor<Instant> threshold = ArgumentCaptor.forClass(Instant.class);
-        verify(listingRepository).restoreManualSoldByOwner(eq(55L), eq(1L), threshold.capture());
+        ArgumentCaptor<Instant> now = ArgumentCaptor.forClass(Instant.class);
+        verify(listingRepository).restoreManualSoldByOwner(eq(55L), eq(1L), threshold.capture(), now.capture());
         // 정책: 수동 판매완료는 24시간 안에서만 되돌린다. 창이 미래이거나 24시간이 아니면 안 된다.
-        assertThat(threshold.getValue()).isBetween(
-                Instant.now().minus(Duration.ofHours(24)).minusSeconds(30),
-                Instant.now().minus(Duration.ofHours(24)).plusSeconds(30));
+        assertThat(threshold.getValue()).isEqualTo(FIXED_NOW.minus(Duration.ofHours(24)));
+        // 되돌린 시각(updated_at·status_changed_at)도 같은 시계에서 나와야 한다.
+        assertThat(now.getValue()).isEqualTo(FIXED_NOW);
     }
 
     @Test

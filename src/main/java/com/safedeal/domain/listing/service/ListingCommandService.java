@@ -20,6 +20,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -37,6 +38,11 @@ public class ListingCommandService {
     private final ListingRepository listingRepository;
     private final CategoryRepository categoryRepository;
     private final PublicIdGenerator publicIdGenerator;
+    /**
+     * 판매완료·되돌리기·삭제의 처리 시각. 내 매물 목록의 revertibleUntil({@link MyListingQueryService})도 같은
+     * 시계를 읽어야 "목록에 기한이 보이는데 되돌리기는 409"가 생기지 않는다(ML-36).
+     */
+    private final Clock clock;
 
     /**
      * 검증 구간 on/off. 검증 도메인이 아직 없어 기본값은 off이고, 이때 등록은 곧바로 ACTIVE가 된다.
@@ -110,7 +116,7 @@ public class ListingCommandService {
         // 엔티티를 고쳐 저장하지 않고, 읽어 둔 상태를 WHERE에 실어 지운다 — 판매완료·제재가 그
         // 사이 커밋되면 0행이라 덮어쓰지 않고 409로 돌려준다.
         if (listingRepository.softDeleteByOwner(
-                listing.getId(), sellerId, Instant.now(), current) == 0) {
+                listing.getId(), sellerId, clock.instant(), current) == 0) {
             throw new BusinessException(
                     CommonErrorCode.CONFLICT, "지금 상태에서는 처리할 수 없습니다.");
         }
@@ -144,11 +150,13 @@ public class ListingCommandService {
 
         Listing listing = loadOwned(sellerId, publicId);
 
+        // 기한 판정(threshold)과 기록 시각(now)을 한 번 읽은 같은 값에서 만든다.
+        Instant now = clock.instant();
         int affected = switch (request.action()) {
             case MARK_SOLD -> listingRepository.markSoldByOwner(
-                    listing.getId(), sellerId, Instant.now());
+                    listing.getId(), sellerId, now);
             case RESTORE_MANUAL_SOLD -> listingRepository.restoreManualSoldByOwner(
-                    listing.getId(), sellerId, Instant.now().minus(MANUAL_SOLD_RESTORE_WINDOW));
+                    listing.getId(), sellerId, now.minus(MANUAL_SOLD_RESTORE_WINDOW), now);
         };
         if (affected == 0) {
             throw new BusinessException(
@@ -160,8 +168,11 @@ public class ListingCommandService {
                 listingRepository.findByPublicId(publicId).orElseThrow());
     }
 
-    /** 수동 판매완료를 되돌릴 수 있는 시간. 실수는 대개 곧바로 알아차린다. */
-    private static final Duration MANUAL_SOLD_RESTORE_WINDOW = Duration.ofHours(24);
+    /**
+     * 수동 판매완료를 되돌릴 수 있는 시간. 실수는 대개 곧바로 알아차린다. 내 매물 목록의 revertibleUntil도
+     * 이 값을 쓴다({@link MyListingQueryService}).
+     */
+    static final Duration MANUAL_SOLD_RESTORE_WINDOW = Duration.ofHours(24);
 
     /**
      * "하루 2회"의 하루를 세는 기준 시간대. 저장은 UTC지만 이 한도는 판매자가 체감하는 날짜로
