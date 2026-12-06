@@ -138,7 +138,7 @@ class AuthFlowTest {
     @Test
     @DisplayName("영문·숫자·특수문자 중 하나라도 빠진 비밀번호는 가입이 거절된다")
     void signupRejectsPasswordMissingACharacterType() throws Exception {
-        for (String weak : new String[]{"12345678", "abcdefgh", "abcd1234", "abcd!@#$", "1234!@#$"}) {
+        for (String weak : new String[]{"12345678", "abcdefgh", "abcd1234", "abcd!@#$", "1234!@#$", "한글한글한글1a", "abc12345 "}) {
             mockMvc.perform(post("/api/auth/signup")
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("""
