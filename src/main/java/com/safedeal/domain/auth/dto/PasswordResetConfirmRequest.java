@@ -2,6 +2,7 @@ package com.safedeal.domain.auth.dto;
 
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 import java.nio.charset.StandardCharsets;
@@ -12,7 +13,8 @@ import java.nio.charset.StandardCharsets;
  */
 public record PasswordResetConfirmRequest(
         @NotBlank String token,
-        @NotBlank @Size(min = 8, max = 64) String newPassword
+        @NotBlank @Size(min = 8, max = 64)
+        @Pattern(regexp = SignupRequest.PASSWORD_REGEX, message = SignupRequest.PASSWORD_MESSAGE) String newPassword
 ) {
 
     /** {@link SignupRequest#isPasswordWithinBcryptLimit()}와 같은 제약 — 사유도 같다. */

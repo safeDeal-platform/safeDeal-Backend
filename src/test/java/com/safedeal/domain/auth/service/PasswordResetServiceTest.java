@@ -49,7 +49,7 @@ import static org.mockito.Mockito.verify;
  */
 class PasswordResetServiceTest extends IntegrationTestSupport {
 
-    private static final String OLD_PASSWORD = "password123";
+    private static final String OLD_PASSWORD = "password123!";
 
     @Autowired PasswordResetService passwordResetService;
     @MockitoSpyBean PasswordResetTokenRepository passwordResetTokenRepository;
@@ -99,12 +99,12 @@ class PasswordResetServiceTest extends IntegrationTestSupport {
         String raw = SecureToken.generate();
         PasswordResetToken token = seedToken(raw);
 
-        passwordResetService.resetPassword(raw, "newPassword1");
+        passwordResetService.resetPassword(raw, "newPassword1!");
 
         InOrder order = inOrder(userRepository, passwordResetTokenRepository);
         order.verify(userRepository).findForPasswordResetUpdate(user.getId());
         order.verify(passwordResetTokenRepository).markUsed(eq(token.getId()), any(Instant.class));
-        assertThat(passwordEncoder.matches("newPassword1", storedPasswordHash())).isTrue();
+        assertThat(passwordEncoder.matches("newPassword1!", storedPasswordHash())).isTrue();
     }
 
     @Test
@@ -114,7 +114,7 @@ class PasswordResetServiceTest extends IntegrationTestSupport {
         PasswordResetToken token = seedToken(raw);
         jdbc.update("update users set deleted_at = ? where id = ?", java.sql.Timestamp.from(Instant.now()), user.getId());
 
-        assertThatThrownBy(() -> passwordResetService.resetPassword(raw, "newPassword1"))
+        assertThatThrownBy(() -> passwordResetService.resetPassword(raw, "newPassword1!"))
                 .matches(PasswordResetServiceTest::isInvalidResetToken);
 
         assertThat(passwordEncoder.matches(OLD_PASSWORD, storedPasswordHash())).isTrue();
@@ -127,9 +127,9 @@ class PasswordResetServiceTest extends IntegrationTestSupport {
         jdbc.update("update users set password_hash = null where id = ?", user.getId());
 
         passwordResetService.requestSetup(user.getId(), "127.0.0.1");
-        passwordResetService.resetPassword(mailSender.tokenFromLastMailTo(user.getEmail()), "newPassword1");
+        passwordResetService.resetPassword(mailSender.tokenFromLastMailTo(user.getEmail()), "newPassword1!");
 
-        assertThat(passwordEncoder.matches("newPassword1", storedPasswordHash())).isTrue();
+        assertThat(passwordEncoder.matches("newPassword1!", storedPasswordHash())).isTrue();
     }
 
     @Test
@@ -153,7 +153,7 @@ class PasswordResetServiceTest extends IntegrationTestSupport {
         String first = mailSender.tokenFromLastMailTo(user.getEmail());
         passwordResetService.requestSetup(user.getId(), "127.0.0.1");
 
-        assertThatThrownBy(() -> passwordResetService.resetPassword(first, "newPassword1"))
+        assertThatThrownBy(() -> passwordResetService.resetPassword(first, "newPassword1!"))
                 .matches(PasswordResetServiceTest::isInvalidResetToken);
         assertThat(storedPasswordHash()).isNull();
     }
@@ -229,7 +229,7 @@ class PasswordResetServiceTest extends IntegrationTestSupport {
             Object encoded = invocation.callRealMethod();
             hashed.countDown();
             return encoded;
-        }).when(passwordEncoder).encode("newPassword1");
+        }).when(passwordEncoder).encode("newPassword1!");
 
         ExecutorService pool = Executors.newFixedThreadPool(2);
         try {
@@ -246,7 +246,7 @@ class PasswordResetServiceTest extends IntegrationTestSupport {
 
             Future<Throwable> reset = pool.submit(() -> {
                 try {
-                    passwordResetService.resetPassword(raw, "newPassword1");
+                    passwordResetService.resetPassword(raw, "newPassword1!");
                     return null;
                 } catch (Throwable t) {
                     return t;

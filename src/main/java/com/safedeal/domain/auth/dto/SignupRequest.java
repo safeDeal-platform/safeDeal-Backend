@@ -3,6 +3,7 @@ package com.safedeal.domain.auth.dto;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 import java.nio.charset.StandardCharsets;
@@ -13,9 +14,13 @@ import java.nio.charset.StandardCharsets;
  */
 public record SignupRequest(
         @NotBlank @Email @Size(max = 255) String email,
-        @NotBlank @Size(min = 8, max = 64) String password,
+        @NotBlank @Size(min = 8, max = 64) @Pattern(regexp = PASSWORD_REGEX, message = PASSWORD_MESSAGE) String password,
         @NotBlank @Size(min = 2, max = 20) String nickname
 ) {
+
+    /** 영문·숫자·특수문자(영문·숫자 아닌 문자)를 각각 1개 이상. 재설정({@link PasswordResetConfirmRequest})도 같은 규칙을 쓴다. */
+    static final String PASSWORD_REGEX = "^(?=.*[A-Za-z])(?=.*\\d)(?=.*[^A-Za-z0-9]).*$";
+    static final String PASSWORD_MESSAGE = "비밀번호는 영문, 숫자, 특수문자를 모두 포함해야 합니다.";
 
     /** BCrypt가 처리하는 최대 길이. 글자 수가 아니라 UTF-8 바이트 수다. */
     static final int BCRYPT_MAX_BYTES = 72;
