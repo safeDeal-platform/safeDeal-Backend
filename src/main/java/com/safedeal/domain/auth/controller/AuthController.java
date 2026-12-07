@@ -152,6 +152,17 @@ public class AuthController {
     }
 
     /**
+     * 소셜 가입 계정의 비밀번호 설정 링크 요청. 로그인이 필요하다 — 메일은 본인 계정 주소로만 간다.
+     * 이미 비밀번호가 있으면 409 AUTH017.
+     */
+    @PostMapping("/password/setup-request")
+    public ResponseEntity<ApiResponse<Void>> requestPasswordSetup(
+            @AuthenticationPrincipal AuthenticatedUser principal, HttpServletRequest servletRequest) {
+        passwordResetService.requestSetup(principal.userId(), clientIp(servletRequest));
+        return ResponseEntity.ok(ApiResponse.success());
+    }
+
+    /**
      * 새 비밀번호 설정 (AUTH-7). 성공하면 그 유저의 refresh 토큰을 전부 무효화한다. 기존
      * access 토큰은 만료 전까지 유효할 수 있다.
      */

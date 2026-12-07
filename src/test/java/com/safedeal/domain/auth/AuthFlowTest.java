@@ -114,7 +114,7 @@ class AuthFlowTest {
                 .andExpect(jsonPath("$.data.expiresIn").value(greaterThan(0)));
 
         // 로그인도 같은 필드를 준다 - 프론트가 두 경로를 같은 핸들러로 처리할 수 있어야 한다.
-        mockMvc.perform(loginRequest(email, "password123"))
+        mockMvc.perform(loginRequest(email, "password123!"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.nickname").value(nickname))
                 .andExpect(jsonPath("$.data.role").value("USER"))
@@ -135,9 +135,22 @@ class AuthFlowTest {
                 .andExpect(jsonPath("$.data.nickname").doesNotExist())
                 .andExpect(jsonPath("$.data.trustScore").doesNotExist());
     }
+    @Test
+    @DisplayName("영문·숫자·특수문자 중 하나라도 빠진 비밀번호는 가입이 거절된다")
+    void signupRejectsPasswordMissingACharacterType() throws Exception {
+        for (String weak : new String[]{"12345678", "abcdefgh", "abcd1234", "abcd!@#$", "1234!@#$", "한글한글한글1a", "abc12345 "}) {
+            mockMvc.perform(post("/api/auth/signup")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                    {"email":"%s","password":"%s","nickname":"%s"}
+                                    """.formatted(unique("weakpw") + "@test.com", weak, unique("약한가입"))))
+                    .andExpect(status().isBadRequest());
+        }
+    }
+
     private String signupBody(String email, String nickname) {
         return """
-                {"email":"%s","password":"password123","nickname":"%s"}
+                {"email":"%s","password":"password123!","nickname":"%s"}
                 """.formatted(email, nickname);
     }
 
@@ -201,7 +214,7 @@ class AuthFlowTest {
         MvcResult result = mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"email":"%s","password":"password123"}
+                                {"email":"%s","password":"password123!"}
                                 """.formatted(email)))
                 .andExpect(status().isOk())
                 .andReturn();
@@ -249,7 +262,7 @@ class AuthFlowTest {
         String email = unique("trim") + "@test.com";
         signup(email, unique("공백"));
 
-        mockMvc.perform(loginRequest(" " + email + " ", "password123"))
+        mockMvc.perform(loginRequest(" " + email + " ", "password123!"))
                 .andExpect(status().isOk());
     }
 
@@ -397,7 +410,7 @@ class AuthFlowTest {
 
         // 잠금이 비밀번호 대조보다 앞이라는 것이 핵심이다. 맞는 비밀번호가 통과해버리면
         // 공격자는 잠긴 뒤에도 대입을 계속할 수 있어 잠금이 아무것도 막지 못한다.
-        mockMvc.perform(loginRequest(email, "password123"))
+        mockMvc.perform(loginRequest(email, "password123!"))
                 .andExpect(status().isTooManyRequests())
                 .andExpect(jsonPath("$.error.code").value("AUTH006"));
     }
@@ -412,7 +425,7 @@ class AuthFlowTest {
             mockMvc.perform(loginRequest(email, "wrong-password"))
                     .andExpect(status().isUnauthorized());
         }
-        mockMvc.perform(loginRequest(email, "password123")).andExpect(status().isOk());
+        mockMvc.perform(loginRequest(email, "password123!")).andExpect(status().isOk());
 
         // 초기화되지 않았다면 아래 4회 중 첫 번째에서 누적 5회에 도달해 429가 났을 것이다.
         // 정상 사용자가 오타 몇 번 낸 뒤 로그인에 성공했는데 다음 날 잠기는 일을 막는다.
@@ -435,11 +448,11 @@ class AuthFlowTest {
             mockMvc.perform(loginRequest(locked, "wrong-password"))
                     .andExpect(status().isUnauthorized());
         }
-        mockMvc.perform(loginRequest(locked, "password123"))
+        mockMvc.perform(loginRequest(locked, "password123!"))
                 .andExpect(status().isTooManyRequests());
 
         // 같은 IP에서 온 다른 계정까지 잠기면 공유 IP(회사·학교) 사용자가 통째로 막힌다.
-        mockMvc.perform(loginRequest(other, "password123"))
+        mockMvc.perform(loginRequest(other, "password123!"))
                 .andExpect(status().isOk());
     }
 
@@ -455,7 +468,7 @@ class AuthFlowTest {
             mockMvc.perform(loginRequest(attempt % 2 == 0 ? upper : email, "wrong-password"))
                     .andExpect(status().isUnauthorized());
         }
-        mockMvc.perform(loginRequest(upper, "password123"))
+        mockMvc.perform(loginRequest(upper, "password123!"))
                 .andExpect(status().isTooManyRequests())
                 .andExpect(jsonPath("$.error.code").value("AUTH006"));
     }
