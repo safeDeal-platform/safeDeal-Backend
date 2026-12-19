@@ -1,6 +1,13 @@
 package com.safedeal.quality;
 
+import org.yaml.snakeyaml.LoaderOptions;
+import org.yaml.snakeyaml.Yaml;
+import org.yaml.snakeyaml.comments.CommentType;
+import org.yaml.snakeyaml.events.CommentEvent;
+import org.yaml.snakeyaml.events.Event;
+
 import java.io.IOException;
+import java.io.StringReader;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -9,7 +16,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
-import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -17,8 +23,6 @@ final class CommentBudget {
 
     static final Path BUDGET_FILE = Path.of("src/test/resources/comment-budget.txt");
     private static final Path SOURCE_ROOT = Path.of("src");
-    private static final Pattern YAML_COMMENT = Pattern.compile(
-            "^(?:\"(?:[^\"\\\\]|\\\\.)*\"|'[^']*'|[^#\"']|(?<=\\S)#)*(?<!\\S)#.*$");
 
     private CommentBudget() {
     }
@@ -35,7 +39,8 @@ final class CommentBudget {
     }
 
     static int countCommentLines(String path, String source) {
-        return path.endsWith(".java") ? countJava(source) : countYaml(source);
+        String normalized = source.replace("\r\n", "\n").replace('\r', '\n');
+        return path.endsWith(".java") ? countJava(normalized) : countYaml(normalized);
     }
 
     static List<String> violations(Map<String, Integer> budget, Map<String, Integer> actual) {
@@ -47,9 +52,10 @@ final class CommentBudget {
     }
 
     static Map<String, Integer> lowered(Map<String, Integer> budget, Map<String, Integer> actual, String scope) {
+        Path cleaned = Path.of(scope).normalize();
         Map<String, Integer> next = new TreeMap<>();
         budget.forEach((path, allowed) -> next.put(path,
-                path.startsWith(scope) ? Math.min(allowed, actual.getOrDefault(path, 0)) : allowed));
+                Path.of(path).startsWith(cleaned) ? Math.min(allowed, actual.getOrDefault(path, 0)) : allowed));
         return withoutZero(next);
     }
 
@@ -119,7 +125,15 @@ final class CommentBudget {
     }
 
     private static int countYaml(String source) {
-        return (int) source.lines().filter(line -> YAML_COMMENT.matcher(line).matches()).count();
+        LoaderOptions options = new LoaderOptions();
+        options.setProcessComments(true);
+        Set<Integer> commentLines = new TreeSet<>();
+        for (Event event : new Yaml(options).parse(new StringReader(source))) {
+            if (event instanceof CommentEvent comment && comment.getCommentType() != CommentType.BLANK_LINE) {
+                commentLines.add(comment.getStartMark().getLine());
+            }
+        }
+        return commentLines.size();
     }
 
     private static Map<String, Integer> withoutZero(Map<String, Integer> counts) {

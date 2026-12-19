@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.List;
 import java.util.Map;
@@ -26,6 +27,7 @@ class CommentBudgetTest {
                 arguments("텍스트 블록 속 표시는 주석이 아니다", "String s = \"\"\"\n  // 아님\n  /* 아님 */\n  \"\"\";\n", 0),
                 arguments("텍스트 블록 속 따옴표 뒤에도 이어진다", "String s = \"\"\"\n  \"a\" // 아님\n  \"\"\"; // 주석\n", 1),
                 arguments("윈도우 줄바꿈", "// a\r\n// b\r\nint c;\r\n", 2),
+                arguments("CR만 쓰는 줄바꿈", "// a\r// b\rclass A {}", 2),
                 arguments("주석 없음", "int a = 4 / 2;\n", 0));
     }
 
@@ -36,12 +38,22 @@ class CommentBudgetTest {
         assertThat(CommentBudget.countCommentLines("A.java", source)).isEqualTo(expected);
     }
 
-    @Test
-    @DisplayName("yml은 #으로 시작하는 줄과 값 뒤의 # 주석을 세고, 값 속 #은 세지 않는다")
-    void countsYamlComments() {
-        String source = "# 설명\na: 1 # 값 뒤\nb: \"x # y\"\nc: a#b\n  # 들여쓴 주석\n";
+    static Stream<Arguments> yamlSources() {
+        return Stream.of(
+                arguments("줄 전체 주석과 들여쓴 주석", "# 설명\na:\n  # 들여쓴 주석\n  b: 1\n", 2),
+                arguments("값 뒤의 주석", "a: 1 # 값 뒤\n", 1),
+                arguments("따옴표 속 표시와 값에 붙은 표시는 주석이 아니다", "b: \"x # y\"\nc: a#b\n", 0),
+                arguments("값 속 아포스트로피 뒤의 주석", "key: don't # note\n", 1),
+                arguments("여러 줄 문자열 속 표시는 주석이 아니다", "message: |\n  # value\n  text\nnext: 1 # 주석\n", 1),
+                arguments("여러 줄에 걸친 따옴표 문자열", "a: \"x\n  # y\"\nb: 1\n", 0),
+                arguments("문서가 둘인 파일", "# a\nx: 1\n---\n# b\ny: 2\n", 2));
+    }
 
-        assertThat(CommentBudget.countCommentLines("application.yml", source)).isEqualTo(3);
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("yamlSources")
+    @DisplayName("yml 파일의 주석 줄을 센다")
+    void countsYamlComments(String name, String source, int expected) {
+        assertThat(CommentBudget.countCommentLines("application.yml", source)).isEqualTo(expected);
     }
 
     @Test
@@ -57,11 +69,11 @@ class CommentBudgetTest {
     @Test
     @DisplayName("기준표를 다시 만들면 줄어들기만 하고, 사라진 파일과 0줄 파일은 빠진다")
     void loweringNeverRaisesBudget() {
-        Map<String, Integer> budget = Map.of("Less.java", 5, "More.java", 2, "Zero.java", 4, "Gone.java", 9);
-        Map<String, Integer> actual = Map.of("Less.java", 1, "More.java", 4, "Zero.java", 0, "New.java", 7);
+        Map<String, Integer> budget = Map.of("src/Less.java", 5, "src/More.java", 2, "src/Zero.java", 4, "src/Gone.java", 9);
+        Map<String, Integer> actual = Map.of("src/Less.java", 1, "src/More.java", 4, "src/Zero.java", 0, "src/New.java", 7);
 
-        assertThat(CommentBudget.lowered(budget, actual, ""))
-                .isEqualTo(Map.of("Less.java", 1, "More.java", 2));
+        assertThat(CommentBudget.lowered(budget, actual, "src"))
+                .isEqualTo(Map.of("src/Less.java", 1, "src/More.java", 2));
     }
 
     @Test
@@ -72,6 +84,17 @@ class CommentBudgetTest {
 
         assertThat(CommentBudget.lowered(budget, actual, "src/chat/"))
                 .isEqualTo(Map.of("src/chat/Room.java", 1, "src/auth/WaitingForOpenPr.java", 9, "src/auth/Login.java", 4));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"src/chat", "src/chat/", "src/./chat"})
+    @DisplayName("이름 앞부분만 같은 옆 폴더의 기준은 낮추지 않는다")
+    void loweringIgnoresSiblingWithSamePrefix(String scope) {
+        Map<String, Integer> budget = Map.of("src/chat/A.java", 5, "src/chatty/A.java", 5);
+        Map<String, Integer> actual = Map.of("src/chat/A.java", 1, "src/chatty/A.java", 1);
+
+        assertThat(CommentBudget.lowered(budget, actual, scope))
+                .isEqualTo(Map.of("src/chat/A.java", 1, "src/chatty/A.java", 5));
     }
 
     @Test
