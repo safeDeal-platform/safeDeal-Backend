@@ -60,8 +60,18 @@ class CommentBudgetTest {
         Map<String, Integer> budget = Map.of("Less.java", 5, "More.java", 2, "Zero.java", 4, "Gone.java", 9);
         Map<String, Integer> actual = Map.of("Less.java", 1, "More.java", 4, "Zero.java", 0, "New.java", 7);
 
-        assertThat(CommentBudget.lowered(budget, actual))
+        assertThat(CommentBudget.lowered(budget, actual, ""))
                 .isEqualTo(Map.of("Less.java", 1, "More.java", 2));
+    }
+
+    @Test
+    @DisplayName("기준표를 낮출 때 지정한 경로 밖의 기준은 파일이 없어도 그대로 남는다")
+    void loweringKeepsBudgetOutsideScope() {
+        Map<String, Integer> budget = Map.of("src/chat/Room.java", 5, "src/auth/WaitingForOpenPr.java", 9, "src/auth/Login.java", 4);
+        Map<String, Integer> actual = Map.of("src/chat/Room.java", 1, "src/auth/Login.java", 2);
+
+        assertThat(CommentBudget.lowered(budget, actual, "src/chat/"))
+                .isEqualTo(Map.of("src/chat/Room.java", 1, "src/auth/WaitingForOpenPr.java", 9, "src/auth/Login.java", 4));
     }
 
     @Test

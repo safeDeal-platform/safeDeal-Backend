@@ -24,8 +24,11 @@ final class CommentBudget {
     }
 
     public static void main(String[] args) {
+        if (args.length != 1) {
+            throw new IllegalArgumentException("정리한 경로를 하나 주세요. 예: src/main/java/com/safedeal/domain/chat/");
+        }
         Map<String, Integer> actual = scanRepository();
-        Map<String, Integer> next = Files.exists(BUDGET_FILE) ? lowered(readBudget(), actual) : withoutZero(actual);
+        Map<String, Integer> next = Files.exists(BUDGET_FILE) ? lowered(readBudget(), actual, args[0]) : withoutZero(actual);
         writeBudget(next);
         System.out.printf("%d files, %d comment lines%n",
                 next.size(), next.values().stream().mapToInt(Integer::intValue).sum());
@@ -43,9 +46,10 @@ final class CommentBudget {
                 .toList();
     }
 
-    static Map<String, Integer> lowered(Map<String, Integer> budget, Map<String, Integer> actual) {
+    static Map<String, Integer> lowered(Map<String, Integer> budget, Map<String, Integer> actual, String scope) {
         Map<String, Integer> next = new TreeMap<>();
-        budget.forEach((path, allowed) -> next.put(path, Math.min(allowed, actual.getOrDefault(path, 0))));
+        budget.forEach((path, allowed) -> next.put(path,
+                path.startsWith(scope) ? Math.min(allowed, actual.getOrDefault(path, 0)) : allowed));
         return withoutZero(next);
     }
 
