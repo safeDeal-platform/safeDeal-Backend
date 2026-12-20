@@ -9,10 +9,6 @@ import java.time.LocalDate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * categorySnapshot이 category와 별개로 채워질 수 있고, categories 마스터 테이블 도입 전
- * 지금은 null로 둬도 생성 가능함을 고정하는 단위 테스트(DB 불필요).
- */
 class PriceStatisticsTest {
 
     private static PriceStatistics.PriceStatisticsBuilder base() {
@@ -43,7 +39,7 @@ class PriceStatisticsTest {
     @DisplayName("categorySnapshot은 category와 독립적으로 다른 값을 가질 수 있다 — category(leaf code) 복사가 아니다")
     void categorySnapshotIsIndependentFromCategory() {
         PriceStatistics stat = base()
-                .categorySnapshot("DIGITAL>DIGITAL_PHONE") // categories 도입 후 실제 형식 예시
+                .categorySnapshot("DIGITAL>DIGITAL_PHONE")
                 .build();
 
         assertThat(stat.getCategory()).isEqualTo("DIGITAL_PHONE");

@@ -15,13 +15,6 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * 가격 통계 리포지토리 통합 테스트 — "중분류 × 기간의 최신 집계 1건" 파생 쿼리가 실제 MySQL에서
- * calculated_at 최신순·기간종류·중분류 필터를 지키는지 고정한다.
- *
- * 프로젝트 표준대로 Testcontainers MySQL을 쓴다(H2 대체 금지). local 프로파일이라 스키마는
- * 엔티티대로 create-drop. Docker 필요 — CI에서 실행. 각 테스트는 @Transactional로 롤백된다.
- */
 @Transactional
 class PriceStatisticsRepositoryTest extends IntegrationTestSupport {
 
