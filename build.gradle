@@ -99,3 +99,9 @@ tasks.named('jar') {
 tasks.named('bootJar') {
     archiveFileName = 'application.jar'
 }
+
+tasks.register('lowerCommentBudget', JavaExec) {
+    description = 'Lowers comment-budget.txt for one cleaned path: --args=src/main/java/com/safedeal/domain/chat'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.safedeal.quality.CommentBudget'
+}
