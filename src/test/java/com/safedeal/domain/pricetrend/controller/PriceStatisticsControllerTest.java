@@ -18,10 +18,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/**
- * 시세 조회 컨트롤러 테스트 — 서비스는 목(standalone, 비로그인).
- * 응답 계약·기본 기간(7d)·필수 파라미터 누락(400)·표본 부족 형태를 고정한다.
- */
 class PriceStatisticsControllerTest {
 
     private final PriceStatisticsQueryService priceStatisticsQueryService = mock(PriceStatisticsQueryService.class);

@@ -23,9 +23,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-/**
- * 시세 조회 서비스 단위 테스트 — 표본 충분/부족/없음 분기와 기간 code 파싱을 DB 없이 검증한다.
- */
 @ExtendWith(MockitoExtension.class)
 class PriceStatisticsQueryServiceTest {
 
