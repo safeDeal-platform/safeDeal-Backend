@@ -19,9 +19,9 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.time.Instant;
-import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -128,20 +128,20 @@ class TrustScoreContractTest extends IntegrationTestSupport {
     }
 
     @Test
-    @DisplayName("월 한도의 시작은 UTC 기준 1일 0시다")
-    void monthStartsAtUtcMidnight() {
+    @DisplayName("월 한도의 시작은 UTC 기준 이번 달 1일 0시다")
+    void capStartsAtUtcStartOfCurrentMonth() {
         TrustScoreLogRepository logs = mock(TrustScoreLogRepository.class);
         UserRepository users = mock(UserRepository.class);
         when(users.findForTrustScoreUpdate(42L)).thenReturn(Optional.of(
                 User.createLocal("trust-utc@test.com", "unused", "신뢰")));
 
+        Instant monthStartBefore = utcMonthStart();
         new TrustScoreService(logs, users).apply(trade(42L, 1L, COUNTERPARTY, "utc-1"));
+        Instant monthStartAfter = utcMonthStart();
 
         ArgumentCaptor<Instant> since = ArgumentCaptor.forClass(Instant.class);
         verify(logs).countGrantedSince(any(), any(), any(), since.capture());
-        OffsetDateTime start = since.getValue().atOffset(ZoneOffset.UTC);
-        assertThat(start.getDayOfMonth()).isEqualTo(1);
-        assertThat(start.toLocalTime()).isEqualTo(LocalTime.MIDNIGHT);
+        assertThat(since.getValue()).isIn(monthStartBefore, monthStartAfter);
     }
 
     @Test
@@ -184,6 +184,10 @@ class TrustScoreContractTest extends IntegrationTestSupport {
                 .isNotEmpty()
                 .allSatisfy(field -> assertThat(field.getAnnotation(Column.class).updatable())
                         .as(field.getName()).isFalse());
+    }
+
+    private static Instant utcMonthStart() {
+        return OffsetDateTime.now(ZoneOffset.UTC).withDayOfMonth(1).truncatedTo(ChronoUnit.DAYS).toInstant();
     }
 
     private void applyConcurrently(IntFunction<TrustScoreChange> change) throws Exception {
