@@ -7,12 +7,6 @@ import java.time.Instant;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * 알림 엔티티 단위 테스트 — 읽음 처리 규칙을 DB 없이 고정한다.
- *
- * 읽음 처리가 존재하는 근거는 정책 확정(2026-08-30, 재민/알림 '결정 이력')이다.
- * 그전 정책은 "1회성이라 읽음 처리 불필요"였다.
- */
 class NotificationTest {
 
     private static final Instant FIRST_READ = Instant.parse("2026-09-06T10:00:00Z");
@@ -51,8 +45,6 @@ class NotificationTest {
 
         notification.markAsRead(SECOND_READ);
 
-        // 폴링 클라이언트는 즉시 push와 catch-up이 겹치는 구간에서 같은 알림을 두 번
-        // 읽음 처리로 보낼 수 있다. 그때마다 덮으면 "언제 처음 확인했나"를 잃는다.
         assertThat(notification.getReadAt()).isEqualTo(FIRST_READ);
     }
 }

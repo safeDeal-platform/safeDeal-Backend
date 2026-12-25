@@ -24,14 +24,6 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * 알림 리포지토리 통합 테스트 — 파생 쿼리(사용자·채널 필터, id DESC 정렬, sinceId 증분,
- * Top10 상한)가 실제 MySQL에서 의도대로 도는지 고정한다.
- *
- * 프로젝트 표준대로 Testcontainers MySQL을 쓴다(H2로 대체하지 않는다 — 방언 차이로 "로컬에선
- * 되는데"를 만들기 때문). local 프로파일이라 스키마는 엔티티대로 create-drop으로 만들어진다.
- * Docker가 필요하며 CI에서 실행된다. 각 테스트는 @Transactional로 롤백돼 서로 격리된다.
- */
 @SpringBootTest
 @ActiveProfiles({"local", "test"})
 @Transactional
@@ -70,7 +62,6 @@ class NotificationRepositoryTest {
     void findsOnlyOwnInAppOrderedDesc() {
         Notification first = notificationRepository.save(inApp());
         Notification second = notificationRepository.save(inApp());
-        // 제외 대상: 다른 사용자 IN_APP, 같은 사용자 EMAIL
         notificationRepository.save(Notification.inApp(OTHER_USER, NotificationType.CHAT, "t", "b", null, null, null));
         Notification email = inApp();
         ReflectionTestUtils.setField(email, "channel", NotificationChannel.EMAIL);
@@ -116,7 +107,7 @@ class NotificationRepositoryTest {
         for (int i = 0; i < 25; i++) {
             saved.add(notificationRepository.save(inApp()));
         }
-        Long sinceId = saved.get(9).getId(); // 처음 10개는 이미 수신했다고 가정
+        Long sinceId = saved.get(9).getId();
 
         List<Notification> result = notificationRepository
                 .findTop10ByUserIdAndChannelAndIdGreaterThanOrderByIdAsc(
@@ -144,7 +135,6 @@ class NotificationRepositoryTest {
     void doesNotFindOthersNotification() {
         Notification saved = notificationRepository.save(inApp());
 
-        // 소유자 조건이 쿼리에서 빠지면 이 단언이 깨지고, 그 순간 남의 알림을 읽음 처리할 수 있다.
         assertThat(notificationRepository.findByIdAndUserId(saved.getId(), OTHER_USER))
                 .isEmpty();
     }
@@ -152,7 +142,7 @@ class NotificationRepositoryTest {
     @Test
     @DisplayName("안 읽은 IN_APP 알림 개수를 센다 (읽은 것·다른 사용자·EMAIL 채널 제외)")
     void countsUnreadInAppOnly() {
-        notificationRepository.save(inApp()); // 안읽음 1
+        notificationRepository.save(inApp());
         Notification read = notificationRepository.save(inApp());
         read.markAsRead(Instant.now());
         notificationRepository.save(Notification.inApp(OTHER_USER, NotificationType.CHAT, "t", "b", null, null, null));
