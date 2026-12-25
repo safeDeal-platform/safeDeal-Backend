@@ -8,12 +8,6 @@ import org.springframework.web.client.RestClient;
 
 import java.util.Map;
 
-/**
- * Resend HTTP API 구현 (app.mail.provider=resend 일 때만 등록).
- *
- * 발송 실패를 예외로 안 올리고 로그만 남긴다 — 메일 게이트웨이가 죽었다고 회원가입까지
- * 되돌리면 안 되기 때문이다(재발송 경로 AUTH-6로 복구 가능).
- */
 @Slf4j
 @Component
 @ConditionalOnProperty(prefix = "app.mail", name = "provider", havingValue = "resend")
@@ -48,7 +42,6 @@ public class ResendMailSender implements MailSender {
                     .retrieve()
                     .toBodilessEntity();
         } catch (RuntimeException e) {
-            // 주소·본문은 로그에 남기지 않는다(개인정보 + 재설정 링크 유출 방지).
             log.error("메일 발송 실패 - subject={} reason={}", subject, e.getClass().getSimpleName());
         }
     }
