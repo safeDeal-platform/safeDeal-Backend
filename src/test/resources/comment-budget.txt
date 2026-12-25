@@ -94,14 +94,6 @@
 27 src/main/java/com/safedeal/domain/report/repository/ReportRepository.java
 27 src/main/java/com/safedeal/domain/report/service/ReportCommandService.java
 30 src/main/java/com/safedeal/domain/report/service/ReportCreator.java
-21 src/main/java/com/safedeal/domain/trust/TrustScore.java
-9 src/main/java/com/safedeal/domain/trust/dto/TrustScoreChange.java
-27 src/main/java/com/safedeal/domain/trust/entity/TrustReasonCode.java
-10 src/main/java/com/safedeal/domain/trust/entity/TrustRefType.java
-22 src/main/java/com/safedeal/domain/trust/entity/TrustScoreLog.java
-13 src/main/java/com/safedeal/domain/trust/repository/TrustScoreLogRepository.java
-30 src/main/java/com/safedeal/domain/trust/service/TrustEventConsumer.java
-35 src/main/java/com/safedeal/domain/trust/service/TrustScoreService.java
 1 src/main/java/com/safedeal/domain/user/controller/UserController.java
 8 src/main/java/com/safedeal/domain/user/dto/MyProfileResponse.java
 44 src/main/java/com/safedeal/domain/user/entity/User.java
@@ -227,8 +219,6 @@
 40 src/test/java/com/safedeal/domain/report/service/ReportCreateConcurrencyTest.java
 7 src/test/java/com/safedeal/domain/report/service/ReportCreateIntegrationTest.java
 36 src/test/java/com/safedeal/domain/report/service/ReportCreatorTest.java
-22 src/test/java/com/safedeal/domain/trust/TrustScoreEngineTest.java
-11 src/test/java/com/safedeal/domain/trust/TrustScoreTest.java
 4 src/test/java/com/safedeal/domain/user/controller/MyProfileApiFailureTest.java
 9 src/test/java/com/safedeal/domain/user/controller/MyProfileApiSupport.java
 13 src/test/java/com/safedeal/domain/user/controller/MyProfileApiTest.java
