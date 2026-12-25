@@ -54,11 +54,11 @@ class MyProfileApiTest extends MyProfileApiSupport {
     @Test
     @DisplayName("ME-01 로그인으로 받은 access로 조회하면 200이고 값이 DB와 같다 (실제 JWT 흐름)")
     void returnsOwnProfileWithRealLogin() throws Exception {
-        User me = user("본인확인", passwordEncoder.encode("password123"));
+        User me = user("본인확인", passwordEncoder.encode("password123!"));
         sql("UPDATE users SET email_verified = true WHERE id = ?", me.getId());
 
         MvcResult login = mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"%s\",\"password\":\"password123\"}".formatted(me.getEmail())))
+                        .content("{\"email\":\"%s\",\"password\":\"password123!\"}".formatted(me.getEmail())))
                 .andExpect(status().isOk())
                 .andReturn();
         String access = objectMapper.readTree(login.getResponse().getContentAsString())

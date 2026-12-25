@@ -114,7 +114,7 @@ class KakaoOauthFlowTest extends IntegrationTestSupport {
     }
 
     private User localUser(String email, boolean verified) {
-        User user = User.createLocal(email, passwordEncoder.encode("password123"), nickname());
+        User user = User.createLocal(email, passwordEncoder.encode("password123!"), nickname());
         if (verified) {
             user.verifyEmail();
         }
@@ -579,7 +579,7 @@ class KakaoOauthFlowTest extends IntegrationTestSupport {
         assertThat(signup(signupTicketOf(loginWith("c")), nickname()).getResponse().getStatus()).isEqualTo(201);
 
         mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"" + email + "\",\"password\":\"password123\"}"))
+                        .content("{\"email\":\"" + email + "\",\"password\":\"password123!\"}"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.error.code").value("AUTH003"));
     }

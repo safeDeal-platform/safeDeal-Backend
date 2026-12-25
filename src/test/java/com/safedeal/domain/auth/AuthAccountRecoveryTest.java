@@ -93,6 +93,9 @@ class AuthAccountRecoveryTest {
     @Autowired
     StringRedisTemplate redisTemplate;
 
+    @Autowired
+    org.springframework.jdbc.core.JdbcTemplate jdbc;
+
     private static int sequence = 0;
 
     private static String unique(String prefix) {
@@ -119,7 +122,7 @@ class AuthAccountRecoveryTest {
         return mockMvc.perform(post("/api/auth/signup")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"email":"%s","password":"password123","nickname":"%s"}
+                                {"email":"%s","password":"password123!","nickname":"%s"}
                                 """.formatted(email, nickname)))
                 .andExpect(status().isCreated())
                 .andReturn();
@@ -238,10 +241,10 @@ class AuthAccountRecoveryTest {
         mailSender.clear();
 
         resetRequest(email).andExpect(status().isOk());
-        reset(mailSender.tokenFromLastMailTo(email), "new-password-1234").andExpect(status().isOk());
+        reset(mailSender.tokenFromLastMailTo(email), "new-password-1234!").andExpect(status().isOk());
 
-        login(email, "new-password-1234").andExpect(status().isOk());
-        login(email, "password123")
+        login(email, "new-password-1234!").andExpect(status().isOk());
+        login(email, "password123!")
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.error.code").value("AUTH003"));
     }
@@ -256,7 +259,7 @@ class AuthAccountRecoveryTest {
         mailSender.clear();
 
         resetRequest(email).andExpect(status().isOk());
-        reset(mailSender.tokenFromLastMailTo(email), "new-password-1234").andExpect(status().isOk());
+        reset(mailSender.tokenFromLastMailTo(email), "new-password-1234!").andExpect(status().isOk());
 
         // 계정을 빼앗긴 상황이 대부분이라, 비밀번호만 바꾸고 공격자 세션이 살아 있으면 의미가 없다.
         mockMvc.perform(post("/api/auth/reissue").cookie(refresh))
@@ -273,13 +276,13 @@ class AuthAccountRecoveryTest {
         resetRequest(email).andExpect(status().isOk());
         String token = mailSender.tokenFromLastMailTo(email);
 
-        reset(token, "new-password-1234").andExpect(status().isOk());
+        reset(token, "new-password-1234!").andExpect(status().isOk());
         reset(token, "another-password-5678")
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("AUTH009"));
 
         // 응답만 400이고 비밀번호가 실제로 바뀌면 아무 소용이 없으므로 로그인까지 확인한다.
-        login(email, "new-password-1234").andExpect(status().isOk());
+        login(email, "new-password-1234!").andExpect(status().isOk());
     }
 
     @Test
@@ -302,6 +305,33 @@ class AuthAccountRecoveryTest {
         assertThat(mailSender.sentTo(unregistered)).isEmpty();
     }
 
+    // ---------- 소셜 가입 계정 비밀번호 설정 ----------
+
+    @Test
+    @DisplayName("소셜 전용 계정은 로그인 후 설정 링크를 받아 비밀번호를 만들고, 이후 비밀번호로도 로그인된다")
+    void oauthOnlyAccountSetsPasswordViaMailLink() throws Exception {
+        // 비로그인 호출은 막는다 - 링크는 로그인한 본인의 메일함으로만 가야 한다.
+        mockMvc.perform(post("/api/auth/password/setup-request"))
+                .andExpect(status().isUnauthorized());
+
+        String email = unique("setup") + "@test.com";
+        String access = accessTokenOf(signup(email, unique("설정")));
+        jdbc.update("update users set password_hash = null where email = ?", email);
+        mailSender.clear();
+
+        mockMvc.perform(post("/api/auth/password/setup-request")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + access))
+                .andExpect(status().isOk());
+        reset(mailSender.tokenFromLastMailTo(email), "new-password-1234!").andExpect(status().isOk());
+
+        login(email, "new-password-1234!").andExpect(status().isOk());
+        // 설정이 끝난 뒤 다시 요청하면 409 AUTH017.
+        mockMvc.perform(post("/api/auth/password/setup-request")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + access))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("AUTH017"));
+    }
+
     // ---------- D-15 재설정 링크 단일화 ----------
 
     @Test
@@ -315,10 +345,10 @@ class AuthAccountRecoveryTest {
         String firstToken = mailSender.tokenFromLastMailTo(email);
         resetRequest(email).andExpect(status().isOk());
 
-        reset(firstToken, "new-password-1234")
+        reset(firstToken, "new-password-1234!")
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("AUTH009"));
-        login(email, "password123").andExpect(status().isOk());
+        login(email, "password123!").andExpect(status().isOk());
     }
 
     @Test
@@ -333,8 +363,8 @@ class AuthAccountRecoveryTest {
         // 소진을 save 뒤에 넣는 실수를 하면 방금 만든 이 토큰도 같이 죽어 여기서 400이 난다.
         String secondToken = mailSender.tokenFromLastMailTo(email);
 
-        reset(secondToken, "new-password-1234").andExpect(status().isOk());
-        login(email, "new-password-1234").andExpect(status().isOk());
+        reset(secondToken, "new-password-1234!").andExpect(status().isOk());
+        login(email, "new-password-1234!").andExpect(status().isOk());
     }
 
     @Test
@@ -351,8 +381,8 @@ class AuthAccountRecoveryTest {
         // A의 재요청이 WHERE userId 조건 없이 전체를 소진하면 B의 토큰도 죽는다.
         resetRequest(emailA).andExpect(status().isOk());
 
-        reset(tokenB, "new-password-1234").andExpect(status().isOk());
-        login(emailB, "new-password-1234").andExpect(status().isOk());
+        reset(tokenB, "new-password-1234!").andExpect(status().isOk());
+        login(emailB, "new-password-1234!").andExpect(status().isOk());
     }
 
     @Test
@@ -367,7 +397,7 @@ class AuthAccountRecoveryTest {
         assertThat(mailSender.lastTo(email).orElseThrow().body())
                 .contains("이전 링크는 사용할 수 없습니다");
         // 안내 문구를 링크 뒤에 붙이면 tokenFromLastMailTo가 문구까지 토큰으로 읽어 깨진다.
-        reset(mailSender.tokenFromLastMailTo(email), "new-password-1234").andExpect(status().isOk());
+        reset(mailSender.tokenFromLastMailTo(email), "new-password-1234!").andExpect(status().isOk());
     }
 
     // ---------- 이메일 정규화 (입력만 — 기존 데이터 정리는 D-17(#45)로 미룸) ----------
@@ -447,12 +477,12 @@ class AuthAccountRecoveryTest {
         String email = unique("expired-reset") + "@test.com";
         signup(email, unique("만료재설정"));
 
-        reset(issueExpiredResetToken(email), "new-password-1234")
+        reset(issueExpiredResetToken(email), "new-password-1234!")
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("AUTH009"));
 
         // 400을 주면서 비밀번호는 바꿔버리면 최악이므로 로그인으로 확인한다.
-        login(email, "password123").andExpect(status().isOk());
+        login(email, "password123!").andExpect(status().isOk());
     }
 
     // ---------- 발송 제한 ----------
@@ -546,7 +576,7 @@ class AuthAccountRecoveryTest {
                         .header("X-Forwarded-For", "198.51.100.7")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"email":"%s","password":"password123","nickname":"%s"}
+                                {"email":"%s","password":"password123!","nickname":"%s"}
                                 """.formatted(unique("signup-xff") + "@test.com", unique("헤더우회"))))
                 .andExpect(status().isTooManyRequests());
 
@@ -572,14 +602,14 @@ class AuthAccountRecoveryTest {
                 })
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                        {"email":"%s","password":"password123","nickname":"%s"}
+                        {"email":"%s","password":"password123!","nickname":"%s"}
                         """.formatted(email, nickname)));
     }
 
     @Test
     @DisplayName("없는 재설정 토큰은 AUTH009로 거부된다")
     void unknownResetTokenIsRejected() throws Exception {
-        reset("this-token-never-existed", "new-password-1234")
+        reset("this-token-never-existed", "new-password-1234!")
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("AUTH009"));
     }
@@ -596,8 +626,11 @@ class AuthAccountRecoveryTest {
 
         // 가입과 같은 제약(8자 이상). 여기만 느슨하면 재설정이 정책 우회 통로가 된다.
         reset(token, "short").andExpect(status().isBadRequest());
+        // 길이만 맞고 영문·숫자·특수문자 중 하나가 빠진 경우도 같다.
+        reset(token, "12345678").andExpect(status().isBadRequest());
+        reset(token, "abcd1234").andExpect(status().isBadRequest());
 
         // 검증에서 튕긴 요청이 토큰을 태우면 사용자는 아무 잘못 없이 링크를 다시 받아야 한다.
-        reset(token, "new-password-1234").andExpect(status().isOk());
+        reset(token, "new-password-1234!").andExpect(status().isOk());
     }
 }

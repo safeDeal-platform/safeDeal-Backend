@@ -45,7 +45,7 @@ class AuthConcurrencyTest extends IntegrationTestSupport {
     /** 경합 타이밍은 확률적이라 라운드를 반복해 재현 확률을 높인다(보장이 아니라 회귀 방지용). */
     private static final int ROUNDS = 5;
 
-    private static final String PASSWORD = "password123";
+    private static final String PASSWORD = "password123!";
 
     @Autowired AuthCommandService authCommandService;
     @Autowired EmailVerificationService emailVerificationService;

@@ -51,6 +51,8 @@ public enum AuthErrorCode implements ErrorCode {
     // 가입 티켓 없음·만료·사용됨을 구분하지 않는다(AUTH008과 같은 이유).
     INVALID_OAUTH_SIGNUP_TICKET(HttpStatus.BAD_REQUEST, "AUTH016",
             "가입 요청이 만료되었습니다. 카카오 로그인을 다시 진행해 주세요."),
+    // 소셜 가입 계정의 비밀번호 설정 요청인데 이미 비밀번호가 있다. 로그인한 본인에게만 보이는 응답이라 열거 정보가 아니다.
+    PASSWORD_ALREADY_SET(HttpStatus.CONFLICT, "AUTH017", "이미 비밀번호가 설정된 계정입니다."),
     ;
 
     private final HttpStatus status;

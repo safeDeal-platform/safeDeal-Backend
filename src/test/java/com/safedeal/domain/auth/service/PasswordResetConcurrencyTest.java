@@ -48,7 +48,7 @@ class PasswordResetConcurrencyTest extends IntegrationTestSupport {
     /** 경합 타이밍은 확률적이라 라운드를 반복해 재현 확률을 높인다(보장이 아니라 회귀 방지용). */
     private static final int ROUNDS = 5;
 
-    private static final String OLD_PASSWORD = "password123";
+    private static final String OLD_PASSWORD = "password123!";
 
     @Autowired PasswordResetService passwordResetService;
     @Autowired PasswordResetTokenRepository passwordResetTokenRepository;
@@ -189,8 +189,8 @@ class PasswordResetConcurrencyTest extends IntegrationTestSupport {
         String raw = seedToken(userId);
 
         List<Throwable> failures = runConcurrently(List.of(
-                () -> passwordResetService.resetPassword(raw, "firstPassword1"),
-                () -> passwordResetService.resetPassword(raw, "secondPassword2")));
+                () -> passwordResetService.resetPassword(raw, "firstPassword1!"),
+                () -> passwordResetService.resetPassword(raw, "secondPassword2!")));
 
         assertThat(failures)
                 .withFailMessage("정확히 한 요청만 AUTH009로 져야 한다: %s", failures)
@@ -198,7 +198,7 @@ class PasswordResetConcurrencyTest extends IntegrationTestSupport {
                 .allMatch(PasswordResetConcurrencyTest::isInvalidResetToken);
 
         String hash = storedPasswordHash(userId);
-        assertThat(passwordEncoder.matches("firstPassword1", hash) ^ passwordEncoder.matches("secondPassword2", hash))
+        assertThat(passwordEncoder.matches("firstPassword1!", hash) ^ passwordEncoder.matches("secondPassword2!", hash))
                 .withFailMessage("저장된 비밀번호가 두 제출 중 정확히 하나와 일치해야 한다")
                 .isTrue();
     }
