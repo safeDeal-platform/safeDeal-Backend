@@ -35,13 +35,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/**
- * 알림 컨트롤러 테스트 — 서비스는 목, principal은 SecurityContext로 직접 주입한다(standalone).
- * 응답 계약(success/data 형식)·principal→userId 바인딩·sinceId 전달을 고정한다.
- *
- * 실제 {@code @AuthenticationPrincipal} 리졸버를 등록해, 컨트롤러가 principal에서 userId를
- * 꺼내는 표준 경로(공통 규칙)를 그대로 검증한다.
- */
 class NotificationControllerTest {
 
     private final NotificationQueryService notificationQueryService = mock(NotificationQueryService.class);
@@ -98,8 +91,6 @@ class NotificationControllerTest {
     void getNotifications_exposesIsReadEvenWhenUnread() throws Exception {
         when(notificationQueryService.getNotifications(42L, null)).thenReturn(sample());
 
-        // NON_NULL 설정 때문에 null 필드는 응답에서 빠진다. isRead가 primitive가 아니라
-        // Boolean이었다면 안 읽은 알림에서 필드 자체가 사라져 클라이언트가 구분하지 못한다.
         mockMvc.perform(get("/api/notifications"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.items[0].isRead").value(false));
@@ -146,7 +137,6 @@ class NotificationControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true));
 
-        // userId를 본문·파라미터로 받지 않는다 — 받으면 남의 알림을 읽음 처리할 수 있다.
         verify(notificationCommandService).markAsRead(42L, 88L);
     }
 

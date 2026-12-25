@@ -22,10 +22,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * 알림 쓰기 서비스 단위 테스트 — 리포지토리를 목으로 대체해 DB 없이 검증한다.
- * (소유자 조건이 쿼리에 실리는지 · 없으면 404 · 재호출 멱등)
- */
 @ExtendWith(MockitoExtension.class)
 class NotificationCommandServiceTest {
 
@@ -68,7 +64,6 @@ class NotificationCommandServiceTest {
 
         notificationCommandService.markAsRead(USER_ID, NOTIFICATION_ID);
 
-        // findById(id) 뒤에 소유자를 비교하는 구조였다면 이 단언이 깨진다.
         verify(notificationRepository).findByIdAndUserId(NOTIFICATION_ID, USER_ID);
     }
 

@@ -25,10 +25,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
-/**
- * 알림 조회 서비스 단위 테스트 — 리포지토리를 목으로 대체해 DB 없이 검증한다.
- * (분기 선택 · IN_APP 채널 고정 · latestId 산출 규칙)
- */
 @ExtendWith(MockitoExtension.class)
 class NotificationQueryServiceTest {
 
@@ -40,7 +36,6 @@ class NotificationQueryServiceTest {
 
     private static final Long USER_ID = 42L;
 
-    /** id·createdAt은 영속화 시 채워지므로, 단위 테스트에서는 리플렉션으로 심어 준다. */
     private static Notification notificationWithId(long id) {
         Notification n = Notification.inApp(
                 USER_ID, NotificationType.PRICE_DROP,
@@ -54,7 +49,6 @@ class NotificationQueryServiceTest {
     @Test
     @DisplayName("sinceId가 없으면 최신 10개를 IN_APP 채널로 조회하고 latestId는 가장 큰 id다")
     void getNotifications_withoutSinceId_returnsLatest() {
-        // id DESC 정렬 결과(첫 항목이 최신)
         when(notificationRepository.findTop10ByUserIdAndChannelOrderByIdDesc(USER_ID, NotificationChannel.IN_APP))
                 .thenReturn(List.of(notificationWithId(88), notificationWithId(87)));
 
@@ -87,7 +81,6 @@ class NotificationQueryServiceTest {
     @Test
     @DisplayName("증분분이 10개를 넘어도 응답은 최신순으로 뒤집고, latestId는 이번 배치의 최대값이다 (gap 방지)")
     void getNotifications_withSinceId_backlogExceedsTen_reversesForDisplay() {
-        // 리포지토리는 오래된 미수신 10개(101~110)를 id ASC로 반환한다.
         List<Notification> oldestUnseenFirst = List.of(
                 notificationWithId(101), notificationWithId(102), notificationWithId(103),
                 notificationWithId(104), notificationWithId(105), notificationWithId(106),
