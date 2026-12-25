@@ -12,6 +12,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import lombok.AccessLevel;
+import org.hibernate.annotations.DynamicUpdate;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
@@ -21,8 +22,13 @@ import java.time.Instant;
  * 사용자 계정. 최종 소유는 유저 도메인(중현)이지만, 인증 착수 시점에 인증·신뢰도에 필요한
  * 최소 필드만 먼저 만들었다. phone / previous_nickname / nickname_changed_at은 유저 도메인
  * 착수 시 추가한다 (배경: docs/V1-decisions.md 1장).
+ *
+ * <p>{@code @DynamicUpdate}로 바뀐 컬럼만 쓴다. 로그인은 유저 행을 잠그지 않고 읽은 뒤 bcrypt를 돌고
+ * last_login_at을 쓰는데, 행 전체를 쓰면 그 사이 신뢰도 도메인이 잠그고 커밋한 trust_score를
+ * 처음 읽은 값으로 되돌린다(TRS-M02).
  */
 @Entity
+@DynamicUpdate
 @Table(name = "users")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
