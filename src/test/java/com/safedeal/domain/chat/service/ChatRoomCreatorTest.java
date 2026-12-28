@@ -32,11 +32,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * 채팅방 생성/재사용의 처리 순서(API 명세서 CHT-1)를 리포지토리를 목으로 대체해 검증한다.
- * 특히 "기존 방 조회가 매물 상태 검증보다 먼저"라는 규칙 — SOLD·삭제·BLOCKED 매물이어도
- * 기존 방은 반환돼야 한다.
- */
 @ExtendWith(MockitoExtension.class)
 class ChatRoomCreatorTest {
 

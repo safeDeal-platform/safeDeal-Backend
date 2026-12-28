@@ -16,17 +16,6 @@ import java.time.Instant;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * 재진입 복구가 <b>다른 트랜잭션이 올려둔 읽음 커서를 되돌리지 않는지</b> 실제 MySQL로 고정한다
- * (lost update 회귀 테스트).
- *
- * <p>엔티티를 읽어 setter로 바꾸는 더티체킹 방식이었다면, Hibernate가 커밋 때 그 행의 컬럼
- * 전부를 처음 읽은 값으로 다시 써서 아래 시나리오에서 판매자 커서가 0으로 돌아간다.
- *
- * <p>테스트 트랜잭션 하나로는 "다른 트랜잭션이 그 사이에 커밋했다"를 만들 수 없어
- * {@code @Transactional}을 붙이지 않고 {@code REQUIRES_NEW}로 직접 겹친다
- * ({@link IntegrationTestSupport} 클래스 주석). 정리는 {@link #cleanUp()}에서 한다.
- */
 class ChatRoomRejoinIntegrationTest extends IntegrationTestSupport {
 
     @Autowired
@@ -69,12 +58,10 @@ class ChatRoomRejoinIntegrationTest extends IntegrationTestSupport {
         hideForBuyer();
 
         outer.executeWithoutResult(status -> {
-            // 이 트랜잭션이 방을 읽는 시점: 판매자 커서 0, 구매자는 숨김 상태.
             ChatRoom loaded = chatRoomRepository.findById(roomId).orElseThrow();
             assertThat(loaded.getBuyerHiddenAt()).isNotNull();
             assertThat(loaded.getSellerLastReadMessageId()).isZero();
 
-            // 그 사이 다른 트랜잭션이 판매자 커서를 9로 올리고 커밋한다.
             inner.executeWithoutResult(s ->
                     chatRoomRepository.markSellerRead(roomId, 9L, Instant.now()));
 
@@ -103,8 +90,6 @@ class ChatRoomRejoinIntegrationTest extends IntegrationTestSupport {
     @Test
     @DisplayName("복구는 구매자 숨김만 건드리고 판매자 숨김은 그대로 둔다")
     void rejoin_leavesSellerHiddenUntouched() {
-        // 판매자 숨김 시각은 "지금"이 아닌 과거의 고정값으로 심는다 — 복구가 이 값을 지금 시각으로
-        // 덮어쓰면 아래 값 비교에서 반드시 달라진다(null 여부만 보면 덮어써도 통과한다).
         outer.executeWithoutResult(status -> entityManager
                 .createNativeQuery("UPDATE chat_rooms SET buyer_hidden_at = NOW(6), "
                         + "seller_hidden_at = '2026-09-01 00:00:00.000000' WHERE id = :id")

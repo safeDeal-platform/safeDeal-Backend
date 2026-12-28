@@ -19,9 +19,6 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * 재전송 재시도 구조만 검증한다. 실제 저장 로직은 {@link ChatMessageAppenderTest}가 본다.
- */
 @ExtendWith(MockitoExtension.class)
 class ChatMessageCommandServiceTest {
 

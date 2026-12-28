@@ -34,10 +34,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/**
- * 채팅방 컨트롤러 테스트 — 서비스는 목, principal은 SecurityContext로 직접 주입한다
- * (standalone). {@code NotificationControllerTest}와 같은 구성이다.
- */
 class ChatRoomControllerTest {
 
     private final ChatRoomCommandService chatRoomCommandService = mock(ChatRoomCommandService.class);

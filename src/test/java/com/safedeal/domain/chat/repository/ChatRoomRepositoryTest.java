@@ -14,9 +14,6 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/**
- * 파생 쿼리와 UNIQUE(buyer_id, listing_id)가 실제 MySQL에서 도는지 확인한다.
- */
 @Transactional
 class ChatRoomRepositoryTest extends IntegrationTestSupport {
 

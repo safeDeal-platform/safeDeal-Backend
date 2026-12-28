@@ -20,17 +20,6 @@ import java.time.Instant;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * CONC-2 회귀 고정: MySQL REPEATABLE READ(한 트랜잭션 안에서는 그 트랜잭션이 처음 읽은 시점의
- * "사진"만 계속 보이고, 그 사이 다른 트랜잭션이 커밋해도 평범한 SELECT로는 안 보인다)에서
- * {@link ChatReadCommandService#markAsRead} 의 0행-재조회 분기가 낡은 사진이 아니라 지금
- * DB에 실제로 커밋된 값을 돌려주는지 실제 MySQL로 고정한다.
- *
- * <p>트랜잭션 하나로는 "다른 트랜잭션이 그 사이 커밋했다"를 만들 수 없어 {@code @Transactional}을
- * 붙이지 않고 {@code REQUIRES_NEW}로 직접 겹친다({@link IntegrationTestSupport} 클래스 주석,
- * {@code ChatRoomRejoinIntegrationTest}와 같은 패턴). 정리는 {@link #cleanUp()}에서 한다
- * ({@code ChatMessageConcurrencyTest}와 같은 순서 — 메시지 먼저, 방 나중).
- */
 class ChatReadCommandServiceIntegrationTest extends IntegrationTestSupport {
 
     @Autowired
@@ -87,30 +76,21 @@ class ChatReadCommandServiceIntegrationTest extends IntegrationTestSupport {
     @DisplayName("구매자: 조회 시점 스냅샷은 m1인데 그 사이 다른 트랜잭션이 m3로 커밋해도, "
             + "0행 재조회는 스냅샷(m1)이 아니라 실제 최신 커밋값(m3)을 응답한다")
     void markAsRead_buyer_concurrentCommitBetweenSnapshotAndRecheck_returnsLatestCommitted() {
-        // @Modifying 쿼리는 활성 트랜잭션이 없으면 그 자체로 TransactionRequiredException이다
-        // — 이 커밋은 테스트 준비 단계이므로 별도 트랜잭션으로 감싼다(검증 대상 시나리오와 무관).
         outer.executeWithoutResult(s -> chatRoomRepository.markBuyerRead(roomId, m1, Instant.now()));
 
         ChatReadResponse[] captured = new ChatReadResponse[1];
         outer.executeWithoutResult(status -> {
-            // (a) 이 트랜잭션의 첫 읽기 — REPEATABLE READ 스냅샷이 여기서 고정된다.
             ChatRoom snapshot = chatRoomRepository.findById(roomId).orElseThrow();
             assertThat(snapshot.getBuyerLastReadMessageId()).isEqualTo(m1);
 
-            // (b) 다른 트랜잭션이 커서를 m3로 올리고 커밋한다. outer는 아직 UPDATE를 하지 않아
-            // 잠금 경합 없이 바로 끝난다 — 순서가 바뀌면(= outer가 먼저 UPDATE) inner가 그
-            // 잠금에 걸려 innodb_lock_wait_timeout까지 블로킹된다.
             inner.executeWithoutResult(s -> chatRoomRepository.markBuyerRead(roomId, m3, Instant.now()));
 
-            // (c) 이 트랜잭션에서 평범한 조회는 여전히 m1이어야 한다 — REPEATABLE READ 전제
-            // 자체가 깨지지 않았는지 확인하는 자기 점검(공허한 단언 방지).
             Number stillSnapshot = (Number) entityManager
                     .createNativeQuery("SELECT buyer_last_read_message_id FROM chat_rooms WHERE id = :id")
                     .setParameter("id", roomId)
                     .getSingleResult();
             assertThat(stillSnapshot.longValue()).isEqualTo(m1);
 
-            // (d) 역행 요청(m2 < 실제 최신값 m3) → 조건부 UPDATE 0행 → 재조회 분기.
             captured[0] = chatReadCommandService.markAsRead(BUYER_ID, ROOM_PUBLIC_ID, m2);
         });
 

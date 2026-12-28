@@ -132,12 +132,10 @@ class ChatReadCommandServiceTest {
     @Test
     @DisplayName("동시성 회귀: 방 조회 시점엔 안 읽은 것처럼 보였어도(0), 그 사이 다른 요청이 먼저 더 큰 값으로 전진시켰으면(0행) 그 낡은 스냅샷이 아니라 재조회한 실제 최신 커서를 응답한다")
     void markAsRead_concurrentWinnerAlreadyAdvanced_reloadsInsteadOfStaleSnapshot() {
-        // 1단계에서 읽은 스냅샷: 아직 0(하지만 이 값은 응답 계산에 더 이상 쓰이지 않는다).
         ChatRoom staleSnapshot = room();
         when(chatRoomRepository.findByPublicIdAndParticipant(ROOM_PUBLIC_ID, BUYER_ID))
                 .thenReturn(Optional.of(staleSnapshot));
         when(chatMessageRepository.existsByIdAndRoomId(80L, ROOM_ID)).thenReturn(true);
-        // 그 사이 다른 기기의 요청이 이미 200으로 전진시켜 80은 조건(< 80)을 만족 못 해 0행.
         when(chatRoomRepository.markBuyerRead(eq(ROOM_ID), eq(80L), any(Instant.class))).thenReturn(0);
 
         ChatRoom actualLatest = room();
@@ -146,9 +144,6 @@ class ChatReadCommandServiceTest {
 
         ChatReadResponse result = chatReadCommandService.markAsRead(BUYER_ID, ROOM_PUBLIC_ID, 80L);
 
-        // 스냅샷(0)도, 요청값(80)도 아니라 실제 최신값(200)이어야 한다 — CONC-1 회귀 방지.
-        // 이 재조회가 REPEATABLE READ 스냅샷에 안 걸리는지(= 잠금 읽기인지)는 Mockito로는
-        // 검증 불가 — 그 증거는 ChatReadCommandServiceIntegrationTest(CONC-2)가 갖고 있다.
         assertThat(result.lastReadMessageId()).isEqualTo(200L);
     }
 }
