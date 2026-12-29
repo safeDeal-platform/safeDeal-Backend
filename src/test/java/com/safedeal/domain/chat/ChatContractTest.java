@@ -14,6 +14,7 @@ import com.safedeal.global.exception.CommonErrorCode;
 import com.safedeal.global.exception.GlobalExceptionHandler;
 import com.safedeal.global.security.AuthenticatedUser;
 import jakarta.persistence.Column;
+import jakarta.persistence.Id;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -161,13 +162,18 @@ class ChatContractTest {
 
     private static List<String> updatableColumns(Class<?> entity) {
         List<Field> columns = Arrays.stream(entity.getDeclaredFields())
-                .filter(field -> field.isAnnotationPresent(Column.class))
+                .filter(field -> !Modifier.isStatic(field.getModifiers()) && !field.isAnnotationPresent(Id.class))
                 .toList();
         assertThat(columns).isNotEmpty();
         return columns.stream()
-                .filter(field -> field.getAnnotation(Column.class).updatable())
+                .filter(ChatContractTest::isUpdatable)
                 .map(Field::getName)
                 .toList();
+    }
+
+    private static boolean isUpdatable(Field field) {
+        Column column = field.getAnnotation(Column.class);
+        return column == null || column.updatable();
     }
 
     private static void assertInvalidInput(ThrowingCallable call) {
