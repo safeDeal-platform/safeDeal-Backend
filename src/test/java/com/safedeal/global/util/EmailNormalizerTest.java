@@ -17,8 +17,8 @@ class EmailNormalizerTest {
     }
 
     @Test
-    @DisplayName("발음 기호가 다른 이메일은 다른 값으로 남긴다 (#46)")
-    void keepsAccentVariantsApart() {
+    @DisplayName("알려진 한계: 발음 기호만 다른 이메일을 아직 같은 값으로 합치지 않는다 (해결은 #46으로 미룸)")
+    void doesNotMergeAccentVariantsYet() {
         assertThat(EmailNormalizer.normalize("minsu@gmaïl.com")).isEqualTo("minsu@gmaïl.com");
     }
 }
