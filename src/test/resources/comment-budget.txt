@@ -119,7 +119,7 @@
 2 src/main/java/com/safedeal/global/config/QuerydslConfig.java
 26 src/main/java/com/safedeal/global/config/RedisConfig.java
 19 src/main/java/com/safedeal/global/config/RequiredPropertyGuard.java
-41 src/main/java/com/safedeal/global/config/SecurityConfig.java
+26 src/main/java/com/safedeal/global/config/SecurityConfig.java
 8 src/main/java/com/safedeal/global/entity/CreatedEntity.java
 5 src/main/java/com/safedeal/global/entity/MutableEntity.java
 17 src/main/java/com/safedeal/global/event/EventEnvelope.java
@@ -143,11 +143,7 @@
 2 src/main/java/com/safedeal/global/security/ApiErrorWriter.java
 7 src/main/java/com/safedeal/global/security/AuthenticatedUser.java
 3 src/main/java/com/safedeal/global/security/DevAuthPropertyGuard.java
-11 src/main/java/com/safedeal/global/security/DevAuthenticationFilter.java
-10 src/main/java/com/safedeal/global/security/JwtAuthenticationFilter.java
-3 src/main/java/com/safedeal/global/security/JwtProperties.java
-26 src/main/java/com/safedeal/global/security/JwtTokenProvider.java
-11 src/main/java/com/safedeal/global/security/TokenBlacklist.java
+10 src/main/java/com/safedeal/global/security/DevAuthenticationFilter.java
 11 src/main/java/com/safedeal/global/util/EmailNormalizer.java
 13 src/main/java/com/safedeal/global/util/PublicId.java
 8 src/main/java/com/safedeal/global/util/PublicIdGenerator.java

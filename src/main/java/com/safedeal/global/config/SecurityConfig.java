@@ -41,11 +41,6 @@ public class SecurityConfig {
 
     // 인증 없이 여는 경로. 도메인이 늘어나도 여기 한 곳만 보면 전체 화이트리스트를 알 수 있다.
 
-    // 토큰이 없거나(가입·로그인) 이미 만료된 상태에서도 호출돼야 하는 인증 API. logout은 access가
-    // 만료된 뒤에도 쿠키를 지워야 해서, email/verify는 메일 링크를 누른 브라우저가 로그인
-    // 상태라는 보장이 없어서 공개한다. 재발송(email/verify/resend)은 공개하지 않는다 — 열거·
-    // 메일 폭탄 통로이기 때문. 이 prefix를 "/api/auth/email/verify/**"로 넓히면 재발송까지
-    // 조용히 공개되니 넓히지 말 것.
     private static final String[] AUTH_PUBLIC_POST_ENDPOINTS = {
             "/api/auth/signup",
             "/api/auth/login",
@@ -54,12 +49,9 @@ public class SecurityConfig {
             "/api/auth/email/verify",
             "/api/auth/password/reset-request",
             "/api/auth/password/reset",
-            // 카카오로 처음 온 사용자의 가입 마무리 — 아직 계정이 없다. 가입 티켓 쿠키가 본인 확인 역할을 한다.
             "/api/auth/oauth/kakao/signup",
     };
 
-    // 카카오 로그인 시작·콜백(AUTH-5). 브라우저 화면 이동이라 GET이고 토큰이 있을 수 없다.
-    // "/api/auth/oauth/**"로 넓히지 않는다 — 나중에 생길 연결 해제 같은 로그인 필요 API까지 공개된다.
     private static final String[] AUTH_PUBLIC_GET_ENDPOINTS = {
             "/api/auth/oauth/kakao",
             "/api/auth/oauth/kakao/callback",
@@ -141,9 +133,6 @@ public class SecurityConfig {
                     auth.anyRequest().authenticated();
                 });
 
-        // JWT 필터를 dev 필터보다 먼저 등록한다 — 순서가 바뀌면 X-Dev-User-Id 헤더가 실제
-        // 토큰보다 먼저 principal을 채워버린다. dev 필터는 이미 인증된 요청을 건너뛰므로
-        // 이 순서면 진짜 토큰이 항상 이긴다.
         http.addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 
         // 로컬 전용 임시 인증 필터. local + app.security.dev-auth-enabled=true 일 때만 빈이
@@ -156,10 +145,6 @@ public class SecurityConfig {
         return http.build();
     }
 
-    /**
-     * 비밀번호 해시 알고리즘(정책 NFR-4 BCrypt). 강도는 기본값(10)을 쓴다 — 올리면 로그인이
-     * 그만큼 느려지므로 실제 하드웨어에서 측정 후 조정할 값이다.
-     */
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();

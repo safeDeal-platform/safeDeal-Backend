@@ -35,7 +35,6 @@ public class DevAuthenticationFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
             throws ServletException, IOException {
-        // 이미 인증됐으면 헤더 우회로 덮어쓰지 않는다 — 진짜 토큰이 항상 이겨야 한다.
         if (SecurityContextHolder.getContext().getAuthentication() != null) {
             filterChain.doFilter(request, response);
             return;
