@@ -74,6 +74,7 @@ class AuthConcurrencyTest extends IntegrationTestSupport {
         User user = userRepository.save(
                 User.createLocal("auth-race-" + n + "@test.com", passwordEncoder.encode(PASSWORD), "동시인증" + n));
         createdUserIds.add(user.getId());
+        redisTemplate.delete(REFRESH_KEY_PREFIX + user.getId());
         return user;
     }
 
