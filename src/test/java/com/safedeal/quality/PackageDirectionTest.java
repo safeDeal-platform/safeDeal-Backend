@@ -2,12 +2,15 @@ package com.safedeal.quality;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -15,6 +18,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 class PackageDirectionTest {
 
     private static final Path GLOBAL = Path.of("src/main/java/com/safedeal/global");
+    private static final Pattern DOMAIN_IMPORT =
+            Pattern.compile("\\s*import\\s+(static\\s+)?com\\.safedeal\\.domain\\.");
 
     @Test
     @DisplayName("공통 코드(global)는 도메인 코드(domain)를 가져다 쓰지 않는다")
@@ -31,10 +36,21 @@ class PackageDirectionTest {
                 .isEmpty();
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "import com.safedeal.domain.user.entity.User;",
+            "    import com.safedeal.domain.user.entity.User;",
+            "import\tcom.safedeal.domain.user.entity.User;",
+            "import static com.safedeal.domain.user.entity.UserRole.USER;",
+            "\timport  static\tcom.safedeal.domain.user.entity.UserRole.USER;"})
+    @DisplayName("import 앞이나 사이의 공백이 달라도 도메인 import를 찾아낸다")
+    void findsDomainImportWithAnySpacing(String line) {
+        assertThat(DOMAIN_IMPORT.matcher(line).lookingAt()).isTrue();
+    }
+
     private static boolean importsDomain(Path source) {
         try {
-            return Files.readString(source).lines()
-                    .anyMatch(line -> line.matches("import (static )?com\\.safedeal\\.domain\\..*"));
+            return Files.readString(source).lines().anyMatch(line -> DOMAIN_IMPORT.matcher(line).lookingAt());
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }

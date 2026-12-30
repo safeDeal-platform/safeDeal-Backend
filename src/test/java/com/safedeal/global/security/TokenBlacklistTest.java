@@ -61,7 +61,7 @@ class TokenBlacklistTest {
     }
 
     @Test
-    @DisplayName("Redis가 죽어 차단 목록에 못 넣어도 로그아웃은 멈추지 않는다 (AUTH-4, AUTH-M17)")
+    @DisplayName("Redis가 죽어 차단 목록에 못 넣어도 오류를 올리지 않는다 (AUTH-4)")
     void addSurvivesRedisFailure() {
         given(redisTemplate.opsForValue()).willThrow(new RedisConnectionFailureException("redis down"));
 
