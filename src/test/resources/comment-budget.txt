@@ -97,9 +97,6 @@
 1 src/main/java/com/safedeal/domain/user/controller/UserController.java
 8 src/main/java/com/safedeal/domain/user/dto/MyProfileResponse.java
 44 src/main/java/com/safedeal/domain/user/entity/User.java
-1 src/main/java/com/safedeal/domain/user/entity/UserRole.java
-5 src/main/java/com/safedeal/domain/user/entity/UserStatus.java
-28 src/main/java/com/safedeal/domain/user/repository/UserRepository.java
 5 src/main/java/com/safedeal/domain/user/service/UserQueryService.java
 7 src/main/java/com/safedeal/global/config/ClockConfig.java
 2 src/main/java/com/safedeal/global/config/CorsProperties.java
