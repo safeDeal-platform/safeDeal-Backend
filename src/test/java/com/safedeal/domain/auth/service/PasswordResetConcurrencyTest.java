@@ -17,7 +17,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
-import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -32,23 +31,14 @@ import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * 비밀번호 재설정의 동시 실행 — 같은 유저의 요청 연타, 요청과 사용의 겹침, 같은 링크 이중 제출,
- * 서로 다른 유저의 동시 요청에서 "최신 링크 1개"와 1회용이 지켜지고 잠금 교착이 나지 않는지 확인한다.
- * 잠금 순서·격리수준 근거는 PasswordResetService 주석에 있고, 잠금 순서 자체는 PasswordResetServiceTest가 고정한다.
- *
- * {@code @Transactional}을 붙이지 않는 이유는 FavoriteConcurrencyTest와 같다 — 별도
- * 스레드는 테스트 트랜잭션 밖이라 롤백 대상이 아니고, 롤백 안에 갇히면 경합이 재현되지 않는다.
- */
 class PasswordResetConcurrencyTest extends IntegrationTestSupport {
 
-    /** 레이트리밋(주소당 시간당 3회)에 걸리지 않게 그 안에서 동시성을 재현한다. */
     private static final int THREADS = 3;
 
-    /** 경합 타이밍은 확률적이라 라운드를 반복해 재현 확률을 높인다(보장이 아니라 회귀 방지용). */
     private static final int ROUNDS = 5;
 
     private static final String OLD_PASSWORD = "password123!";
+    private static final Instant FAR_FUTURE = Instant.parse("2099-12-31T00:00:00Z");
 
     @Autowired PasswordResetService passwordResetService;
     @Autowired PasswordResetTokenRepository passwordResetTokenRepository;
@@ -65,7 +55,6 @@ class PasswordResetConcurrencyTest extends IntegrationTestSupport {
         email = user.getEmail();
         userId = user.getId();
 
-        // 다른 테스트가 같은 공유 Redis에 남긴 한도 카운터가 이 테스트의 3회를 잡아먹지 않게 비운다.
         Set<String> keys = redisTemplate.keys("auth:mail-rate:v1:*");
         if (keys != null && !keys.isEmpty()) {
             redisTemplate.delete(keys);
@@ -84,11 +73,10 @@ class PasswordResetConcurrencyTest extends IntegrationTestSupport {
                 User.createLocal("reset-race-" + n + "@test.com", passwordEncoder.encode(OLD_PASSWORD), "동시요청" + n));
     }
 
-    /** 사용 전 상태의 재설정 토큰을 심고 원문을 돌려준다(DB에는 해시만 저장된다). */
     private String seedToken(Long ownerId) {
         String raw = SecureToken.generate();
         passwordResetTokenRepository.save(PasswordResetToken.issue(
-                ownerId, JwtTokenProvider.hash(raw), Instant.now().plus(Duration.ofMinutes(30))));
+                ownerId, JwtTokenProvider.hash(raw), FAR_FUTURE));
         return raw;
     }
 
@@ -107,7 +95,6 @@ class PasswordResetConcurrencyTest extends IntegrationTestSupport {
         return t instanceof BusinessException e && e.getErrorCode() == AuthErrorCode.INVALID_PASSWORD_RESET_TOKEN;
     }
 
-    /** 모든 작업을 같은 순간에 풀어 경합 창을 넓힌다. 실패는 삼키지 않고 그대로 올린다. */
     private List<Throwable> runConcurrently(List<Runnable> actions) throws Exception {
         CyclicBarrier barrier = new CyclicBarrier(actions.size());
         ExecutorService pool = Executors.newFixedThreadPool(actions.size());
@@ -125,7 +112,7 @@ class PasswordResetConcurrencyTest extends IntegrationTestSupport {
                 });
             }
             List<Throwable> failures = new ArrayList<>();
-            for (Future<Throwable> future : pool.invokeAll(tasks)) {
+            for (Future<Throwable> future : pool.invokeAll(tasks, 30, TimeUnit.SECONDS)) {
                 Throwable t = future.get();
                 if (t != null) {
                     failures.add(t);
@@ -138,7 +125,7 @@ class PasswordResetConcurrencyTest extends IntegrationTestSupport {
     }
 
     @Test
-    @DisplayName("같은 유저가 재설정을 동시에 여러 번 요청해도 유효한 링크는 하나만 남는다")
+    @DisplayName("같은 유저가 재설정을 동시에 여러 번 요청해도 유효한 링크는 하나만 남는다 (AUTH-7-TC022)")
     void concurrentRequestsLeaveExactlyOneValidToken() throws Exception {
         List<Throwable> failures = runConcurrently(
                 Collections.nCopies(THREADS, () -> passwordResetService.requestReset(email, "127.0.0.1")));
@@ -154,7 +141,7 @@ class PasswordResetConcurrencyTest extends IntegrationTestSupport {
     }
 
     @Test
-    @DisplayName("옛 링크로 비밀번호를 바꾸는 순간 새 링크를 요청해도 교착 없이 끝나고 유효한 링크는 하나다")
+    @DisplayName("옛 링크로 비밀번호를 바꾸는 순간 새 링크를 요청해도 교착 없이 끝나고 유효한 링크는 하나다 (AUTH-7-TC023)")
     void resetAndRequestAtOnceDoNotDeadlock() throws Exception {
         for (int round = 0; round < ROUNDS; round++) {
             User user = newUser();
@@ -166,7 +153,6 @@ class PasswordResetConcurrencyTest extends IntegrationTestSupport {
                     () -> passwordResetService.resetPassword(raw, newPassword),
                     () -> passwordResetService.requestReset(user.getEmail(), ip)));
 
-            // 요청이 먼저 커밋하면 옛 링크가 소진돼 사용 쪽이 AUTH009로 지는 것은 정상이다. 그 밖의 예외(교착 포함)는 실패다.
             assertThat(failures)
                     .withFailMessage("라운드 %d: 예상 밖 예외 %s", round, failures)
                     .hasSizeLessThanOrEqualTo(1)
@@ -184,7 +170,7 @@ class PasswordResetConcurrencyTest extends IntegrationTestSupport {
     }
 
     @Test
-    @DisplayName("같은 링크를 동시에 두 번 제출하면 한 번만 성공하고 비밀번호는 그 요청의 값이다")
+    @DisplayName("같은 링크를 동시에 두 번 제출하면 한 번만 성공하고 비밀번호는 그 요청의 값이다 (AUTH-7-TC024)")
     void sameTokenSubmittedTwiceSucceedsOnce() throws Exception {
         String raw = seedToken(userId);
 
@@ -204,7 +190,7 @@ class PasswordResetConcurrencyTest extends IntegrationTestSupport {
     }
 
     @Test
-    @DisplayName("토큰이 없는 서로 다른 유저들이 동시에 재설정을 요청해도 교착 없이 각자 링크 하나를 받는다")
+    @DisplayName("토큰이 없는 서로 다른 유저들이 동시에 재설정을 요청해도 교착 없이 각자 링크 하나를 받는다 (AUTH-7-TC025)")
     void differentUsersRequestAtOnceDoNotDeadlock() throws Exception {
         for (int round = 0; round < ROUNDS; round++) {
             List<User> users = new ArrayList<>();
