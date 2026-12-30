@@ -148,10 +148,7 @@
 3 src/main/java/com/safedeal/global/security/JwtProperties.java
 26 src/main/java/com/safedeal/global/security/JwtTokenProvider.java
 11 src/main/java/com/safedeal/global/security/TokenBlacklist.java
-11 src/main/java/com/safedeal/global/util/EmailNormalizer.java
-13 src/main/java/com/safedeal/global/util/PublicId.java
 8 src/main/java/com/safedeal/global/util/PublicIdGenerator.java
-9 src/main/java/com/safedeal/global/util/SecureToken.java
 23 src/main/java/com/safedeal/global/util/UniqueViolations.java
 24 src/main/resources/application-local.yml
 13 src/main/resources/application-prod.yml
