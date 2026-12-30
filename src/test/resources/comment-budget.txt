@@ -127,11 +127,6 @@
 3 src/main/java/com/safedeal/global/exception/ErrorCode.java
 12 src/main/java/com/safedeal/global/exception/GlobalExceptionHandler.java
 24 src/main/java/com/safedeal/global/filter/RequestIdFilter.java
-5 src/main/java/com/safedeal/global/mail/LoggingMailSender.java
-4 src/main/java/com/safedeal/global/mail/MailDispatch.java
-4 src/main/java/com/safedeal/global/mail/MailProperties.java
-4 src/main/java/com/safedeal/global/mail/MailSender.java
-7 src/main/java/com/safedeal/global/mail/ResendMailSender.java
 2 src/main/java/com/safedeal/global/response/ApiResponse.java
 11 src/main/java/com/safedeal/global/response/Base64CursorCodec.java
 4 src/main/java/com/safedeal/global/response/CursorCodec.java
@@ -244,4 +239,3 @@
 9 src/test/java/com/safedeal/testsupport/FakeKakaoOauthClient.java
 38 src/test/java/com/safedeal/testsupport/IntegrationTestSupport.java
 12 src/test/java/com/safedeal/testsupport/MutableClock.java
-11 src/test/java/com/safedeal/testsupport/RecordingMailSender.java
