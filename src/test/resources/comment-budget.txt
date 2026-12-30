@@ -118,7 +118,7 @@
 5 src/main/java/com/safedeal/global/config/OpenApiConfig.java
 2 src/main/java/com/safedeal/global/config/QuerydslConfig.java
 26 src/main/java/com/safedeal/global/config/RedisConfig.java
-19 src/main/java/com/safedeal/global/config/RequiredPropertyGuard.java
+13 src/main/java/com/safedeal/global/config/RequiredPropertyGuard.java
 41 src/main/java/com/safedeal/global/config/SecurityConfig.java
 8 src/main/java/com/safedeal/global/entity/CreatedEntity.java
 5 src/main/java/com/safedeal/global/entity/MutableEntity.java
@@ -153,9 +153,9 @@
 8 src/main/java/com/safedeal/global/util/PublicIdGenerator.java
 9 src/main/java/com/safedeal/global/util/SecureToken.java
 23 src/main/java/com/safedeal/global/util/UniqueViolations.java
-24 src/main/resources/application-local.yml
+16 src/main/resources/application-local.yml
 13 src/main/resources/application-prod.yml
-72 src/main/resources/application.yml
+56 src/main/resources/application.yml
 57 src/test/java/com/safedeal/domain/auth/AuthAccountRecoveryTest.java
 31 src/test/java/com/safedeal/domain/auth/AuthFlowTest.java
 31 src/test/java/com/safedeal/domain/auth/KakaoOauthFlowTest.java
