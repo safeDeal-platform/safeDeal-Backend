@@ -2,14 +2,11 @@
 11 src/main/java/com/safedeal/domain/auth/client/KakaoOauthProperties.java
 15 src/main/java/com/safedeal/domain/auth/client/KakaoProfile.java
 70 src/main/java/com/safedeal/domain/auth/controller/AuthController.java
-12 src/main/java/com/safedeal/domain/auth/dto/AuthResponse.java
 4 src/main/java/com/safedeal/domain/auth/dto/EmailVerifyRequest.java
-4 src/main/java/com/safedeal/domain/auth/dto/LoginRequest.java
 4 src/main/java/com/safedeal/domain/auth/dto/OauthSignupRequest.java
 5 src/main/java/com/safedeal/domain/auth/dto/PasswordResetConfirmRequest.java
 5 src/main/java/com/safedeal/domain/auth/dto/PasswordResetRequest.java
 13 src/main/java/com/safedeal/domain/auth/dto/SignupRequest.java
-6 src/main/java/com/safedeal/domain/auth/dto/TokenResponse.java
 8 src/main/java/com/safedeal/domain/auth/entity/EmailVerificationToken.java
 21 src/main/java/com/safedeal/domain/auth/entity/OauthAccount.java
 6 src/main/java/com/safedeal/domain/auth/entity/OauthProvider.java
@@ -21,9 +18,6 @@
 4 src/main/java/com/safedeal/domain/auth/repository/OauthAccountRepository.java
 27 src/main/java/com/safedeal/domain/auth/repository/OauthTicketStore.java
 10 src/main/java/com/safedeal/domain/auth/repository/PasswordResetTokenRepository.java
-35 src/main/java/com/safedeal/domain/auth/repository/RefreshTokenStore.java
-32 src/main/java/com/safedeal/domain/auth/service/AuthCommandService.java
-6 src/main/java/com/safedeal/domain/auth/service/AuthTokens.java
 21 src/main/java/com/safedeal/domain/auth/service/EmailVerificationService.java
 44 src/main/java/com/safedeal/domain/auth/service/OauthCommandService.java
 41 src/main/java/com/safedeal/domain/auth/service/PasswordResetService.java
@@ -162,8 +156,6 @@
 5 src/test/java/com/safedeal/domain/auth/client/KakaoOauthClientTest.java
 6 src/test/java/com/safedeal/domain/auth/client/KakaoProfileTest.java
 9 src/test/java/com/safedeal/domain/auth/repository/LoginAttemptStoreTest.java
-7 src/test/java/com/safedeal/domain/auth/repository/RefreshTokenStoreTest.java
-12 src/test/java/com/safedeal/domain/auth/service/AuthConcurrencyTest.java
 14 src/test/java/com/safedeal/domain/auth/service/PasswordResetConcurrencyTest.java
 11 src/test/java/com/safedeal/domain/auth/service/PasswordResetServiceTest.java
 4 src/test/java/com/safedeal/domain/chat/controller/ChatRoomControllerTest.java
