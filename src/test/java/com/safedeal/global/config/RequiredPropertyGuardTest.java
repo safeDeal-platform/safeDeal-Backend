@@ -2,6 +2,8 @@ package com.safedeal.global.config;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.mock.env.MockEnvironment;
 
 import static org.assertj.core.api.Assertions.assertThatCode;
@@ -42,7 +44,7 @@ class RequiredPropertyGuardTest {
     }
 
     @Test
-    @DisplayName("운영에서 메일 제공자가 log면 기동을 막는다 (값이 있는 것만으로는 부족하다)")
+    @DisplayName("운영에서 메일 제공자가 log면 기동을 막는다 (값이 있는 것만으로는 부족하다) (AUTH-COM-TC006)")
     void logMailProviderInProd_isRejected() {
         MockEnvironment env = fullyConfigured();
         env.setProperty("app.mail.provider", "log");
@@ -66,7 +68,7 @@ class RequiredPropertyGuardTest {
     }
 
     @Test
-    @DisplayName("카카오 키가 비면 키 이름을 보고하며 기동을 막는다")
+    @DisplayName("카카오 키가 비면 키 이름을 보고하며 기동을 막는다 (AUTH-5-TC037)")
     void kakaoSecretMissing_isReported() {
         MockEnvironment env = fullyConfigured();
         env.setProperty("app.oauth.kakao.client-secret", "");
@@ -87,5 +89,22 @@ class RequiredPropertyGuardTest {
         assertThatThrownBy(() -> new RequiredPropertyGuard(env).checkRequiredProperties())
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("spring.data.redis.host");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "app.jwt.secret",
+            "app.mail.provider",
+            "app.oauth.kakao.client-id",
+            "app.oauth.kakao.redirect-uri",
+            "app.oauth.kakao.frontend-callback-url"})
+    @DisplayName("인증에 필요한 설정은 하나만 비어도 그 키 이름을 알리며 기동을 막는다 (AUTH-COM, AUTH-M47)")
+    void eachAuthSettingIsRequired(String key) {
+        MockEnvironment env = fullyConfigured();
+        env.setProperty(key, "");
+
+        assertThatThrownBy(() -> new RequiredPropertyGuard(env).checkRequiredProperties())
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("[" + key + "]");
     }
 }
