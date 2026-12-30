@@ -13,9 +13,6 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/**
- * 파생 쿼리와 UNIQUE(room_id, client_message_id)가 실제 MySQL에서 도는지 확인한다.
- */
 @Transactional
 class ChatMessageRepositoryTest extends IntegrationTestSupport {
 

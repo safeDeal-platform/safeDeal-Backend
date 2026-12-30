@@ -18,7 +18,6 @@ class ChatRoomTest {
         assertThat(room.getSellerId()).isEqualTo(30L);
         assertThat(room.getBuyerHiddenAt()).isNull();
         assertThat(room.getSellerHiddenAt()).isNull();
-        // 0이어야 한다 — null이면 조건부 UPDATE의 "< 새값" 비교가 UNKNOWN이 돼 첫 갱신이 영원히 실패한다.
         assertThat(room.getBuyerLastReadMessageId()).isZero();
         assertThat(room.getSellerLastReadMessageId()).isZero();
     }

@@ -9,10 +9,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * 신고 접수(POST /api/reports)의 증거 메시지 검증에 쓰는 조회. "이 방의, 이 사람이 보낸 메시지인가"를
- * 쿼리 하나로 판정한다 — 방 소속(RPT-C12)·보낸 사람(RPT-C13)·존재(RPT-C14)를 실제 MySQL에서 확인한다.
- */
 @Transactional
 class ChatMessageEvidenceLookupTest extends IntegrationTestSupport {
 

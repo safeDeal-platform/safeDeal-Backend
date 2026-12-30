@@ -21,14 +21,6 @@ import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * API 명세서 CHT-2 "멱등: clientMessageId + UNIQUE"를 재현한다. 같은 요청이 네트워크
- * 재전송으로 동시에 두 번 도착해도 메시지는 1건만 저장돼야 한다.
- *
- * <p>{@code @Transactional}을 붙이지 않는다 — 별도 스레드는 테스트 트랜잭션 밖이라 롤백이
- * 안 통한다({@link IntegrationTestSupport} 클래스 주석). {@link #cleanUp()}에서 직접 정리하고,
- * 고정 sleep 대신 {@link CountDownLatch}로 동시 출발시킨다.
- */
 class ChatMessageConcurrencyTest extends IntegrationTestSupport {
 
     @Autowired
@@ -90,7 +82,6 @@ class ChatMessageConcurrencyTest extends IntegrationTestSupport {
                     })
                     .toList();
         } finally {
-            // 결과 수집이 실패해도 비데몬 스레드가 남아 테스트 프로세스가 안 끝나는 일이 없도록.
             executor.shutdownNow();
         }
 

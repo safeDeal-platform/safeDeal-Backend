@@ -24,14 +24,6 @@ import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * API 명세서 CHT-1 테스트 항목 "동시 2요청 → 방 1개만 생성"을 실제로 재현한다.
- *
- * <p><b>{@code @Transactional}을 붙이지 않는다</b> — 별도 스레드에서 실행되는 요청은 테스트
- * 트랜잭션 밖이라 롤백이 통하지 않는다({@link IntegrationTestSupport} 클래스 주석). 대신
- * {@link #cleanUp()}에서 직접 정리한다. 고정 sleep 대신 {@link CountDownLatch}로 두 스레드를
- * 동시에 출발시킨다.
- */
 class ChatRoomConcurrencyTest extends IntegrationTestSupport {
 
     @Autowired
@@ -97,7 +89,6 @@ class ChatRoomConcurrencyTest extends IntegrationTestSupport {
                     })
                     .toList();
         } finally {
-            // 결과 수집이 실패해도 비데몬 스레드가 남아 테스트 프로세스가 안 끝나는 일이 없도록.
             executor.shutdownNow();
         }
 

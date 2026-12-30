@@ -18,10 +18,6 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * 동시 클릭 재시도 구조를 검증한다. 실제 검증 로직은 {@link ChatRoomCreator}(별도 테스트)에
- * 있고, 여기서는 트랜잭션 경계 밖 재시도만 본다.
- */
 @ExtendWith(MockitoExtension.class)
 class ChatRoomCommandServiceTest {
 
