@@ -38,12 +38,8 @@ public class RequiredPropertyGuard {
             // 서버마다 달라야 하는 값. 같은 값이면 서버 2대가 한 consumer group에 묶여
             // 채팅 fan-out이 한 대에서만 처리된다.
             "app.kafka.consumer-group.chat-fanout",
-            // 빠뜨리면 토큰 서명 키가 없어 인증이 통째로 깨진다. 게다가 공용 설정에 기본값을
-            // 두지 않았으므로(의도) 여기서 못 잡으면 첫 로그인 요청에서야 드러난다.
             "app.jwt.secret",
-            // 값이 log인 경우는 아래 checkRequiredProperties에서 따로 막는다 — 있기만 해서는 부족하다.
             MAIL_PROVIDER_KEY,
-            // 카카오 로그인(AUTH-5). 빠뜨리면 기동은 되고 카카오 로그인만 전부 실패해 첫 사용자에서야 드러난다.
             "app.oauth.kakao.client-id",
             "app.oauth.kakao.client-secret",
             "app.oauth.kakao.redirect-uri",
@@ -65,8 +61,6 @@ public class RequiredPropertyGuard {
                             + " INSTANCE_ID 등)를 확인하세요.");
         }
 
-        // MAIL_PROVIDER=log면 필수값 검사는 통과하지만 LoggingMailSender가 붙어 메일이 안
-        // 나가고 수신자 주소·인증 링크가 운영 로그에 그대로 쌓인다 — 그래서 여기서 따로 막는다.
         if (LOG_MAIL_PROVIDER.equalsIgnoreCase(environment.getProperty(MAIL_PROVIDER_KEY))) {
             throw new IllegalStateException(
                     "운영에서는 " + MAIL_PROVIDER_KEY + "=" + LOG_MAIL_PROVIDER + "를 쓸 수 없습니다"
