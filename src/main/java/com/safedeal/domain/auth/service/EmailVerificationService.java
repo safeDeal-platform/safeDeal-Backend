@@ -19,13 +19,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Duration;
 import java.time.Instant;
 
-/**
- * 이메일 인증 (AUTH-6). 가입 시 email_verified=false로 두고 인증 토큰(해시 저장, TTL 24h,
- * 1회용)을 메일로 보낸다 — OAuth 자동연결 조건이 email_verified=true라, 이 경로가 없으면
- * 자동연결이 막히거나 미검증 이메일이 자동연결되는 계정 탈취 통로가 생긴다.
- *
- * MVP는 미인증 상태로도 로그인·열람이 가능하다 — 인증 배지와 OAuth 자동연결만 제외된다.
- */
 @Service
 @RequiredArgsConstructor
 public class EmailVerificationService {
@@ -39,10 +32,6 @@ public class EmailVerificationService {
     private final MailSender mailSender;
     private final MailProperties mailProperties;
 
-    /**
-     * 인증 토큰을 만들어 메일로 보낸다(가입 직후·재발송 공용). 이미 인증된 계정이면 아무것도
-     * 하지 않는다 — 계속 발급하면 살아 있는 링크만 늘어난다.
-     */
     @Transactional
     public void sendVerificationMail(User user) {
         if (user.isEmailVerified()) {
@@ -53,15 +42,10 @@ public class EmailVerificationService {
                 user.getId(), JwtTokenProvider.hash(rawToken), Instant.now().plus(TTL)));
 
         String link = mailProperties.getBaseUrl() + "/auth/email/verify?token=" + rawToken;
-        // 커밋 후에 보낸다 — 가입이 롤백되면 토큰도 사라지는데 메일만 나가면 안 열리는 링크를 받게 된다.
         MailDispatch.afterCommit(mailSender, user.getEmail(), SUBJECT,
                 "아래 링크를 눌러 이메일 인증을 완료해 주세요. 링크는 24시간 동안 유효합니다.\n" + link);
     }
 
-    /**
-     * 로그인한 본인에게만 인증 메일을 다시 보낸다. 유저 조회를 서비스 안에서 하는 이유:
-     * 컨트롤러가 리포지토리를 직접 들면 "누구에게 보낼지" 판단 로직이 서비스 밖으로 샌다.
-     */
     @Transactional
     public void resendTo(Long userId) {
         if (!mailSendRateLimiter.allowVerificationResend(userId)) {
@@ -72,10 +56,6 @@ public class EmailVerificationService {
         sendVerificationMail(user);
     }
 
-    /**
-     * 원문 토큰을 검증하고 계정을 인증 상태로 바꾼다. 만료·사용됨·없음을 하나의 에러로 묶는다 —
-     * 구분해주면 토큰 추측에 쓸 힌트가 새어나간다.
-     */
     @Transactional
     public void verify(String rawToken) {
         Instant now = Instant.now();
@@ -86,7 +66,6 @@ public class EmailVerificationService {
         User user = userRepository.findByIdAndDeletedAtIsNull(token.getUserId())
                 .orElseThrow(() -> new BusinessException(AuthErrorCode.INVALID_EMAIL_VERIFICATION_TOKEN));
 
-        // isUsable은 사전 검사일 뿐이고, 실제 1회용 판정은 조건부 UPDATE가 한다 — 동시에 눌러도 영향 행이 1인 요청만 통과한다.
         if (tokenRepository.markUsed(token.getId(), now) != 1) {
             throw new BusinessException(AuthErrorCode.INVALID_EMAIL_VERIFICATION_TOKEN);
         }
