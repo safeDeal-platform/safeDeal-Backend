@@ -20,16 +20,11 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
-/**
- * 실제 카카오 클라이언트의 요청 모양과 응답 해석. 카카오 서버 대신 가짜 HTTP 서버(MockRestServiceServer)를 붙인다.
- * 통합 테스트는 클라이언트 전체를 가짜로 바꿔 끼우므로, JSON 필드 이름(snake_case)이 실제로 읽히는지는 여기서만 확인된다.
- */
 class KakaoOauthClientTest {
 
     private static final String TOKEN_URL = "https://kauth.kakao.com/oauth/token";
     private static final String USER_ME_URL = "https://kapi.kakao.com/v2/user/me";
 
-    // docs/AUTH-5-oauth-준비.md 「사용자 정보 응답」 예시 그대로(모르는 필드 포함).
     private static final String USER_ME = """
             { "id": 123456789,
               "connected_at": "2022-04-11T01:45:28Z",
@@ -73,7 +68,7 @@ class KakaoOauthClientTest {
     }
 
     @Test
-    @DisplayName("코드를 토큰으로 바꾸고 그 토큰으로 사용자 정보를 읽는다 — snake_case 필드가 실제로 바인딩된다")
+    @DisplayName("코드를 토큰으로 바꾸고 그 토큰으로 사용자 정보를 읽는다 — snake_case 필드가 실제로 바인딩된다 (AUTH-5-TC030)")
     void fetchesProfileAndBindsSnakeCaseFields() {
         expectToken();
         server.expect(requestTo(USER_ME_URL))
@@ -89,7 +84,7 @@ class KakaoOauthClientTest {
     }
 
     @Test
-    @DisplayName("미검증 이메일이 오면 바인딩된 값으로 거른다")
+    @DisplayName("미검증 이메일이 오면 바인딩된 값으로 거른다 (AUTH-5-TC032)")
     void unverifiedEmailIsFiltered() {
         expectToken();
         server.expect(requestTo(USER_ME_URL))
@@ -100,7 +95,7 @@ class KakaoOauthClientTest {
     }
 
     @Test
-    @DisplayName("토큰 요청이 실패하면(4xx) AUTH012")
+    @DisplayName("토큰 요청이 실패하면(4xx) AUTH012 (AUTH-5-TC033)")
     void tokenFailureIsProviderFailure() {
         server.expect(requestTo(TOKEN_URL)).andRespond(withStatus(HttpStatus.BAD_REQUEST));
 
@@ -108,7 +103,7 @@ class KakaoOauthClientTest {
     }
 
     @Test
-    @DisplayName("토큰 응답에 access_token이 없으면 AUTH012")
+    @DisplayName("토큰 응답에 access_token이 없으면 AUTH012 (AUTH-5-TC034)")
     void missingAccessTokenIsProviderFailure() {
         server.expect(requestTo(TOKEN_URL)).andRespond(withSuccess("{}", MediaType.APPLICATION_JSON));
 
@@ -116,7 +111,7 @@ class KakaoOauthClientTest {
     }
 
     @Test
-    @DisplayName("사용자 정보 요청이 실패하거나 id가 없으면 AUTH012")
+    @DisplayName("사용자 정보 요청이 실패하거나 id가 없으면 AUTH012 (AUTH-5-TC035)")
     void userMeFailureIsProviderFailure() {
         expectToken();
         server.expect(requestTo(USER_ME_URL)).andRespond(withStatus(HttpStatus.INTERNAL_SERVER_ERROR));
