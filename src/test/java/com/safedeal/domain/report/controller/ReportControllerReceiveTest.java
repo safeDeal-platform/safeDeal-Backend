@@ -41,13 +41,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/**
- * 신고 접수(POST /api/reports) — 기존 {@link ReportController}에 추가되는 접수 엔드포인트(결정 D1).
- * 서비스는 목, principal은 SecurityContext로 직접 넣는다({@code ReportControllerTest}와 같은 standalone 구성,
- * 취소 테스트와 파일만 나눴다). 요청 형식 검증(@Valid)·응답 계약(201, 필드
- * 화이트리스트)·principal→userId 바인딩을 고정한다. 인증 없음(401)은 시큐리티 필터가 있어야 해서
- * {@code ReportCreateApiTest}가 본다.
- */
 class ReportControllerReceiveTest {
 
     private static final String LISTING_ID = "01J3ARSNIPLISTING000000001";
@@ -76,7 +69,6 @@ class ReportControllerReceiveTest {
         SecurityContextHolder.clearContext();
     }
 
-    /** 정상 매물 신고 본문. 각 테스트는 필요한 필드만 바꾸거나 지운다(값을 null로 두면 필드 자체를 뺀다). */
     private static Map<String, Object> listingBody() {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("targetType", "LISTING");
@@ -247,7 +239,6 @@ class ReportControllerReceiveTest {
                 ReportTargetType.LISTING, LISTING_ID, ReportReason.FRAUD, null, null));
     }
 
-    /** 컨트롤러는 detail을 다듬지 않는다 — 공백→null 변환(Q6·D4)은 서비스·엔티티 몫이라 원문 그대로 넘겨야 한다. */
     private void assertDetailPassedAsIs(String detail) throws Exception {
         when(reportCommandService.receive(eq(42L), any())).thenReturn(RECEIVED);
         Map<String, Object> body = listingBody();

@@ -26,11 +26,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/**
- * 신고 컨트롤러 테스트 — 서비스는 목, principal은 SecurityContext로 직접 주입한다(standalone,
- * {@code NotificationControllerTest}와 같은 전략). 응답 계약·principal→userId 바인딩·경로의
- * reportId(공개 id) 전달을 고정한다.
- */
 class ReportControllerTest {
 
     private static final String PUBLIC_ID = "01J3ARSNIPREPORT0000000001";
@@ -63,7 +58,6 @@ class ReportControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true));
 
-        // userId를 본문·파라미터로 받지 않는다 — 받으면 남의 신고를 취소할 수 있다.
         verify(reportCommandService).cancel(42L, PUBLIC_ID);
     }
 

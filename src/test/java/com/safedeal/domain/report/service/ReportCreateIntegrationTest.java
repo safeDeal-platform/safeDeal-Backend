@@ -23,10 +23,6 @@ import java.time.Instant;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/**
- * 신고 접수를 실제 MySQL·Redis로 끝까지 돌린다 — UNIQUE 제약, 부활 조건부 UPDATE, 참여자 조회가
- * 목이 아니라 진짜 쿼리로 맞는지 본다.
- */
 class ReportCreateIntegrationTest extends ReportCreateIntegrationSupport {
 
     @Autowired ReportCommandService reportCommandService;
@@ -150,13 +146,11 @@ class ReportCreateIntegrationTest extends ReportCreateIntegrationSupport {
         Long secondEvidence = message(room, seller);
         ReportCreateResponse first = reportCommandService.receive(reporter.getId(), chatRequest(room, firstEvidence, "처음"));
         reportCommandService.cancel(reporter.getId(), first.reportId());
-        // 시각을 과거로 밀어 둬야 "갱신됨/유지됨"을 같은 밀리초 우연 없이 가를 수 있다.
-        // 문자열 리터럴인 이유: hibernate.jdbc.time_zone=UTC라 DB 값은 UTC 기준이다(Timestamp는 JVM 시간대를 탄다).
         Instant past = Instant.parse("2026-01-01T00:00:00Z");
         jdbcTemplate.update("UPDATE reports SET created_at = '2026-01-01 00:00:00', "
                 + "received_at = '2026-01-01 00:00:00' WHERE public_id = ?", first.reportId());
         Long originalId = onlyReport().getId();
-        clock.advance(Duration.ofHours(1)); // CLK-08: 부활 시각을 테스트가 정한다
+        clock.advance(Duration.ofHours(1));
         Instant revivedAt = clock.instant();
 
         ReportCreateResponse revived = reportCommandService.receive(

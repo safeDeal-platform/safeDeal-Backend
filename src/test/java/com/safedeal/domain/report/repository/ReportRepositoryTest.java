@@ -17,10 +17,6 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/**
- * 신고 테이블의 제약과 취소 조건부 UPDATE가 실제 MySQL에서 도는지 확인한다.
- * 파생 쿼리와 JPQL 리터럴(enum)이 Hibernate에서 맞게 해석되는지도 여기서 본다.
- */
 @Transactional
 class ReportRepositoryTest extends IntegrationTestSupport {
 

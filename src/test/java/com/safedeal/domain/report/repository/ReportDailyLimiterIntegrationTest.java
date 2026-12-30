@@ -11,16 +11,10 @@ import java.time.Instant;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * 하루 한도 카운터를 실제 Redis와 {@code rate_limit.lua}로 돌린다 — TTL 인자가 스크립트의 허용 범위
- * (1~86,400초) 안에 들어가는지, 한국 날짜가 바뀌면 새 키로 세는지 본다.
- */
 class ReportDailyLimiterIntegrationTest extends IntegrationTestSupport {
 
     private static final Long REPORTER = 987_654_321L;
-    /** 한국 시각 2026-11-15 10:00. */
     private static final Instant KST_MORNING = Instant.parse("2026-11-15T01:00:00Z");
-    /** 한국 시각 2026-11-16 00:00 — 한국 날짜로 다음 날. */
     private static final Instant KST_NEXT_MIDNIGHT = Instant.parse("2026-11-15T15:00:00Z");
 
     @Autowired ReportDailyLimiter dailyLimiter;

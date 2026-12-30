@@ -38,13 +38,6 @@ import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * 신고 접수 통합 테스트(실제 MySQL·Redis)의 공통 준비물.
- *
- * <p><b>{@code @Transactional}을 붙이지 않는다</b> — 접수 서비스가 트랜잭션 경계를 직접 나누고(UNIQUE 충돌 후
- * 새 트랜잭션 재시도), 동시성 테스트는 별도 스레드라 테스트 트랜잭션 롤백이 통하지 않는다
- * ({@link IntegrationTestSupport} 주석). 대신 {@link #cleanUp()}에서 만든 것을 직접 지운다.
- */
 public abstract class ReportCreateIntegrationSupport extends IntegrationTestSupport {
 
     @Autowired protected ReportRepository reportRepository;
@@ -56,15 +49,10 @@ public abstract class ReportCreateIntegrationSupport extends IntegrationTestSupp
     @Autowired protected PublicIdGenerator publicIdGenerator;
     @Autowired protected StringRedisTemplate redisTemplate;
     @Autowired protected JdbcTemplate jdbcTemplate;
-    /** 서비스가 읽는 시계(QC-3). 컨텍스트를 함께 쓰므로 {@link #cleanUp()}에서 기본값으로 되돌린다. */
     @Autowired protected MutableClock clock;
 
     private final List<Long> createdUserIds = new ArrayList<>();
 
-    /**
-     * 테스트 전후로 지운다. 시작 전에도 지우는 이유: 앞 테스트가 실패하며 남긴 스레드가 정리 뒤에 늦게 커밋해도
-     * 다음 테스트는 깨끗한 상태로 시작한다({@link #runConcurrently}가 종료를 끝까지 보장하지는 못한다).
-     */
     @BeforeEach
     @AfterEach
     void cleanUp() {
@@ -81,8 +69,6 @@ public abstract class ReportCreateIntegrationSupport extends IntegrationTestSupp
         }
     }
 
-    // ── 데이터 준비 ──────────────────────────────────────────────
-
     protected User user() {
         String suffix = UUID.randomUUID().toString().substring(0, 8);
         User user = userRepository.saveAndFlush(
@@ -91,7 +77,6 @@ public abstract class ReportCreateIntegrationSupport extends IntegrationTestSupp
         return user;
     }
 
-    /** 계정 상태는 관리자 도메인이 바꾸는 값이라 엔티티에 setter가 없다 — SQL로 직접 바꾼다. */
     protected void changeStatus(User user, String status) {
         jdbcTemplate.update("UPDATE users SET status = ? WHERE id = ?", status, user.getId());
     }
@@ -127,12 +112,6 @@ public abstract class ReportCreateIntegrationSupport extends IntegrationTestSupp
         return ((BusinessException) outcome).getErrorCode();
     }
 
-    // ── 동시 실행 ──────────────────────────────────────────────
-
-    /**
-     * 작업들을 같은 순간에 출발시키고, 각 작업의 결과(반환값 또는 던진 예외)를 순서대로 돌려준다.
-     * 고정 sleep 없이 배리어로 경합 창을 맞춘다. 결과를 못 모으면 스레드를 남기지 않고 끝낸다.
-     */
     protected static List<Object> runConcurrently(List<Callable<?>> tasks) throws Exception {
         CyclicBarrier barrier = new CyclicBarrier(tasks.size());
         ExecutorService pool = Executors.newFixedThreadPool(tasks.size());
@@ -155,7 +134,6 @@ public abstract class ReportCreateIntegrationSupport extends IntegrationTestSupp
             return outcomes;
         } finally {
             pool.shutdownNow();
-            // 인터럽트를 무시하고 도는 DB 작업이 정리(cleanUp) 뒤에 커밋하지 않도록 끝날 때까지 기다린다.
             pool.awaitTermination(10, TimeUnit.SECONDS);
         }
     }

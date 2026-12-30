@@ -11,7 +11,6 @@ import java.time.Instant;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** 엔티티 팩토리가 사유×대상 매트릭스를 직접 막는지 고정한다. 서비스가 검증을 빠뜨려도 뚫리면 안 된다. */
 class ReportTest {
 
     private static final Instant NOW = Instant.parse("2026-10-05T00:00:00Z");

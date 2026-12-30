@@ -10,10 +10,6 @@ import java.time.Instant;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/**
- * 신고 접수 API(POST /api/reports)에서 확정된 정책 중 엔티티 팩토리가 직접 막아야 하는 것(Q5·Q6·D4).
- * 서비스가 검증을 빠뜨려도 행이 잘못 저장되지 않게 여기서 고정한다.
- */
 class ReportReceivePolicyTest {
 
     private static final Instant NOW = Instant.parse("2026-11-15T00:00:00Z");

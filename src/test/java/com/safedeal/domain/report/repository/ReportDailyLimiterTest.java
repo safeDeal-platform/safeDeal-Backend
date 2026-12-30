@@ -21,16 +21,10 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * 신고 하루 한도(RPT003, 10건) 카운터. 날짜는 한국 날짜로 끊고, TTL은 한국 자정까지다.
- * 키 형식은 {@code RedisConfig}의 rate limit 규칙({@code rate:v1:{actorId}:{route}:{window}})을 따른다.
- * Redis 장애를 일으켜야 해서 mock으로 검증한다(실제 Redis 동작은 {@code ReportDailyLimiterIntegrationTest}).
- */
 @ExtendWith({MockitoExtension.class, OutputCaptureExtension.class})
 class ReportDailyLimiterTest {
 
     private static final Long REPORTER = 20L;
-    /** 한국 시각 2026-11-15 10:00. 자정까지 14시간. */
     private static final Instant KST_MORNING = Instant.parse("2026-11-15T01:00:00Z");
 
     @Mock StringRedisTemplate redisTemplate;
@@ -58,7 +52,6 @@ class ReportDailyLimiterTest {
         givenCount("rate:v1:20:report:20261115", "50400", 11L);
 
         assertThat(limiter().tryAcquire(REPORTER, KST_MORNING)).isFalse();
-        // "false"만 보면 카운터를 아예 안 세는 구현도 통과한다 — 실제로 센 결과로 막았는지 확인한다.
         verify(redisTemplate).execute(eq(rateLimitScript), eq(List.of("rate:v1:20:report:20261115")), eq("50400"));
     }
 

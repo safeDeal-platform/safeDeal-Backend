@@ -34,12 +34,6 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * 신고 접수의 진입점 {@code ReportCommandService.receive} — 트랜잭션 경계 밖 처리만 본다
- * ({@code ChatRoomCommandService}와 같은 구조, 결정 D1). 검증·중복 판정·저장은 {@link ReportCreator}
- * (별도 테스트)가 한 트랜잭션에서 하고, 여기서는 UNIQUE 충돌 시 새 트랜잭션으로 한 번 다시 시도하는 것과
- * 잠금 예외 변환만 고정한다.
- */
 @ExtendWith(MockitoExtension.class)
 class ReportCommandServiceReceiveTest {
 
@@ -53,7 +47,6 @@ class ReportCommandServiceReceiveTest {
     private static final ReportCreateRequest REQUEST = new ReportCreateRequest(
             ReportTargetType.LISTING, "01J3ARSNIPLISTING000000001", ReportReason.FRAUD, null, null);
 
-    /** 실제 MySQL이 돌려주는 UNIQUE 위반 모양(Spring → Hibernate → 드라이버). chat 쪽 픽스처와 같은 구조다. */
     private static DataIntegrityViolationException uniqueViolation(String constraint) {
         String qualified = "reports." + constraint;
         SQLIntegrityConstraintViolationException driver = new SQLIntegrityConstraintViolationException(
@@ -75,7 +68,6 @@ class ReportCommandServiceReceiveTest {
         var entry = ReportCommandService.class.getMethod("receive", Long.class, ReportCreateRequest.class);
         var attempt = ReportCreator.class.getMethod("receive", Long.class, ReportCreateRequest.class);
 
-        // 클래스에 붙어 있어도 메서드에 적용되므로 둘 다 본다.
         assertThat(AnnotatedElementUtils.hasAnnotation(entry, Transactional.class)).isFalse();
         assertThat(AnnotatedElementUtils.hasAnnotation(ReportCommandService.class, Transactional.class)).isFalse();
         assertThat(AnnotatedElementUtils.hasAnnotation(attempt, Transactional.class)
