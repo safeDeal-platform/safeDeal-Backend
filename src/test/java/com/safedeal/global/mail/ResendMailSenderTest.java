@@ -43,8 +43,8 @@ class ResendMailSenderTest {
     }
 
     @Test
-    @DisplayName("받는 사람·제목·본문을 담아 Resend에 보낸다 (AUTH-6·AUTH-7)")
-    void postsMailToResend() {
+    @DisplayName("받는 사람·제목·본문을 담아 Resend에 보내고, 주소와 본문은 로그에 남기지 않는다 (AUTH-6·AUTH-7)")
+    void postsMailToResend(CapturedOutput output) {
         ResendMailSender sender = new ResendMailSender(properties);
         MockRestServiceServer resend = connectFakeServer(sender);
         resend.expect(requestTo(ENDPOINT))
@@ -58,6 +58,7 @@ class ResendMailSenderTest {
         sender.send(TO, SUBJECT, BODY);
 
         resend.verify();
+        assertThat(output).doesNotContain(TO, "secret-link");
     }
 
     @Test
