@@ -34,22 +34,13 @@ import tools.jackson.databind.ObjectMapper;
 import java.time.Instant;
 import java.util.Locale;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/**
- * 이메일 인증·비밀번호 찾기 (AUTH-6 · AUTH-7).
- *
- * 토큰이 해시로만 저장되므로 DB에서 원문을 꺼낼 수 없다. 그래서 실제 사용자와 같은 경로로
- * 검증한다 — 발송된 메일 본문의 링크에서 토큰을 읽어 API에 넣는다({@link RecordingMailSender}).
- *
- * 여기서 고정하는 것은 두 기능의 보안 가정이다: 토큰이 1회용이라는 것, 만료·사용됨·없음을
- * 구분해 주지 않는 것, 재설정 요청이 가입 여부를 드러내지 않는 것, 재설정이 기존 세션을
- * 전부 끊는 것.
- */
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles({"local", "test"})
@@ -93,19 +84,17 @@ class AuthAccountRecoveryTest {
     @Autowired
     StringRedisTemplate redisTemplate;
 
+    @Autowired
+    org.springframework.jdbc.core.JdbcTemplate jdbc;
+
+    private static final Instant LONG_AGO = Instant.parse("2026-01-01T00:00:00Z");
+
     private static int sequence = 0;
 
     private static String unique(String prefix) {
         return prefix + (++sequence);
     }
 
-    /**
-     * 우편함과 발송 제한 카운터를 테스트마다 비운다.
-     *
-     * 카운터를 비우는 이유: 제한 키는 이메일 해시와 <b>IP</b>로 만들어지는데 MockMvc의 요청은
-     * 전부 같은 IP에서 온다. 비우지 않으면 재설정을 호출하는 테스트가 쌓이다가 어느 순간
-     * 뒤쪽 테스트만 429로 깨진다 — 실행 순서에 따라 붙었다 떨어졌다 하는 테스트가 된다.
-     */
     @BeforeEach
     void resetMailboxAndRateLimits() {
         mailSender.clear();
@@ -119,7 +108,7 @@ class AuthAccountRecoveryTest {
         return mockMvc.perform(post("/api/auth/signup")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"email":"%s","password":"password123","nickname":"%s"}
+                                {"email":"%s","password":"password123!","nickname":"%s"}
                                 """.formatted(email, nickname)))
                 .andExpect(status().isCreated())
                 .andReturn();
@@ -162,10 +151,8 @@ class AuthAccountRecoveryTest {
                         """.formatted(email, password)));
     }
 
-    // ---------- AUTH-6 이메일 인증 ----------
-
     @Test
-    @DisplayName("가입하면 인증 메일이 나가고, 링크의 토큰으로 인증을 완료할 수 있다")
+    @DisplayName("가입하면 인증 메일이 나가고, 링크의 토큰으로 인증을 완료할 수 있다 (AUTH-6-TC001)")
     void signupSendsVerificationMailAndTokenVerifies() throws Exception {
         String email = unique("verify") + "@test.com";
         signup(email, unique("인증"));
@@ -175,7 +162,7 @@ class AuthAccountRecoveryTest {
     }
 
     @Test
-    @DisplayName("인증 토큰은 1회용이라 같은 링크를 두 번 쓰면 거부된다")
+    @DisplayName("인증 토큰은 1회용이라 같은 링크를 두 번 쓰면 거부된다 (AUTH-6-TC002)")
     void verificationTokenIsSingleUse() throws Exception {
         String email = unique("once") + "@test.com";
         signup(email, unique("일회용"));
@@ -188,7 +175,7 @@ class AuthAccountRecoveryTest {
     }
 
     @Test
-    @DisplayName("이미 쓴 토큰과 없는 토큰은 완전히 같은 응답을 준다 (존재 여부를 흘리지 않는다)")
+    @DisplayName("이미 쓴 토큰과 없는 토큰은 완전히 같은 응답을 준다 (존재 여부를 흘리지 않는다) (AUTH-6-TC004)")
     void usedAndUnknownTokensAreIndistinguishable() throws Exception {
         String email = unique("opaque") + "@test.com";
         signup(email, unique("불투명"));
@@ -205,9 +192,8 @@ class AuthAccountRecoveryTest {
     }
 
     @Test
-    @DisplayName("재발송은 로그인해야 쓸 수 있고, 이미 인증된 계정에는 새 링크를 만들지 않는다")
+    @DisplayName("재발송은 로그인해야 쓸 수 있고, 이미 인증된 계정에는 새 링크를 만들지 않는다 (AUTH-6-TC005)")
     void resendRequiresLoginAndSkipsVerifiedAccounts() throws Exception {
-        // 비로그인 호출은 막는다 - 열어두면 남의 주소로 메일을 대신 쏘는 발송기가 된다.
         mockMvc.perform(post("/api/auth/email/verify/resend"))
                 .andExpect(status().isUnauthorized());
 
@@ -220,7 +206,6 @@ class AuthAccountRecoveryTest {
                 .andExpect(status().isOk());
         assertThat(mailSender.sentTo(email)).hasSize(2);
 
-        // 인증을 끝낸 뒤에는 링크를 더 만들지 않는다. 계속 발급하면 살아 있는 링크만 늘어난다.
         verify(mailSender.tokenFromLastMailTo(email)).andExpect(status().isOk());
         mockMvc.perform(post("/api/auth/email/verify/resend")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + access))
@@ -228,26 +213,24 @@ class AuthAccountRecoveryTest {
         assertThat(mailSender.sentTo(email)).hasSize(2);
     }
 
-    // ---------- AUTH-7 비밀번호 찾기 ----------
-
     @Test
-    @DisplayName("재설정 링크로 새 비밀번호를 설정하면 새 것으로만 로그인된다")
+    @DisplayName("재설정 링크로 새 비밀번호를 설정하면 새 것으로만 로그인된다 (AUTH-7-TC001)")
     void passwordResetChangesPassword() throws Exception {
         String email = unique("reset") + "@test.com";
         signup(email, unique("재설정"));
         mailSender.clear();
 
         resetRequest(email).andExpect(status().isOk());
-        reset(mailSender.tokenFromLastMailTo(email), "new-password-1234").andExpect(status().isOk());
+        reset(mailSender.tokenFromLastMailTo(email), "new-password-1234!").andExpect(status().isOk());
 
-        login(email, "new-password-1234").andExpect(status().isOk());
-        login(email, "password123")
+        login(email, "new-password-1234!").andExpect(status().isOk());
+        login(email, "password123!")
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.error.code").value("AUTH003"));
     }
 
     @Test
-    @DisplayName("비밀번호를 재설정하면 기존 refresh가 전부 끊긴다")
+    @DisplayName("비밀번호를 재설정하면 기존 refresh가 전부 끊긴다 (AUTH-7-TC006)")
     void passwordResetRevokesExistingSessions() throws Exception {
         String email = unique("revoke") + "@test.com";
         MvcResult signedUp = signup(email, unique("세션"));
@@ -256,15 +239,14 @@ class AuthAccountRecoveryTest {
         mailSender.clear();
 
         resetRequest(email).andExpect(status().isOk());
-        reset(mailSender.tokenFromLastMailTo(email), "new-password-1234").andExpect(status().isOk());
+        reset(mailSender.tokenFromLastMailTo(email), "new-password-1234!").andExpect(status().isOk());
 
-        // 계정을 빼앗긴 상황이 대부분이라, 비밀번호만 바꾸고 공격자 세션이 살아 있으면 의미가 없다.
         mockMvc.perform(post("/api/auth/reissue").cookie(refresh))
                 .andExpect(status().isUnauthorized());
     }
 
     @Test
-    @DisplayName("재설정 토큰도 1회용이고, 두 번째 시도는 실제로 무시된다")
+    @DisplayName("재설정 토큰도 1회용이고, 두 번째 시도는 실제로 무시된다 (AUTH-7-TC002)")
     void resetTokenIsSingleUse() throws Exception {
         String email = unique("reset-once") + "@test.com";
         signup(email, unique("한번만"));
@@ -273,17 +255,16 @@ class AuthAccountRecoveryTest {
         resetRequest(email).andExpect(status().isOk());
         String token = mailSender.tokenFromLastMailTo(email);
 
-        reset(token, "new-password-1234").andExpect(status().isOk());
+        reset(token, "new-password-1234!").andExpect(status().isOk());
         reset(token, "another-password-5678")
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("AUTH009"));
 
-        // 응답만 400이고 비밀번호가 실제로 바뀌면 아무 소용이 없으므로 로그인까지 확인한다.
-        login(email, "new-password-1234").andExpect(status().isOk());
+        login(email, "new-password-1234!").andExpect(status().isOk());
     }
 
     @Test
-    @DisplayName("가입되지 않은 이메일로 재설정을 요청해도 응답이 같고 메일은 나가지 않는다")
+    @DisplayName("가입되지 않은 이메일로 재설정을 요청해도 응답이 같고 메일은 나가지 않는다 (AUTH-7-TC011)")
     void resetRequestDoesNotRevealWhetherAccountExists() throws Exception {
         String registered = unique("known") + "@test.com";
         String unregistered = unique("unknown") + "@test.com";
@@ -295,17 +276,36 @@ class AuthAccountRecoveryTest {
         String forUnregistered = resetRequest(unregistered)
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
 
-        // 응답이 조금이라도 다르면 이 API가 로그인 없이 쓸 수 있는 가입 여부 조회기가 된다.
-        // 특정 필드가 아니라 본문 전체를 비교한다 - 나중에 누가 data에 상태를 하나 얹는 것까지 잡아야 한다.
         assertThat(forRegistered).isEqualTo(forUnregistered);
         assertThat(mailSender.sentTo(registered)).hasSize(1);
         assertThat(mailSender.sentTo(unregistered)).isEmpty();
     }
 
-    // ---------- D-15 재설정 링크 단일화 ----------
+    @Test
+    @DisplayName("소셜 전용 계정은 로그인 후 설정 링크를 받아 비밀번호를 만들고, 이후 비밀번호로도 로그인된다 (AUTH-7)")
+    void oauthOnlyAccountSetsPasswordViaMailLink() throws Exception {
+        mockMvc.perform(post("/api/auth/password/setup-request"))
+                .andExpect(status().isUnauthorized());
+
+        String email = unique("setup") + "@test.com";
+        String access = accessTokenOf(signup(email, unique("설정")));
+        jdbc.update("update users set password_hash = null where email = ?", email);
+        mailSender.clear();
+
+        mockMvc.perform(post("/api/auth/password/setup-request")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + access))
+                .andExpect(status().isOk());
+        reset(mailSender.tokenFromLastMailTo(email), "new-password-1234!").andExpect(status().isOk());
+
+        login(email, "new-password-1234!").andExpect(status().isOk());
+        mockMvc.perform(post("/api/auth/password/setup-request")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + access))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("AUTH017"));
+    }
 
     @Test
-    @DisplayName("재요청하면 옛 재설정 링크는 쓸 수 없고, 비밀번호도 그대로다")
+    @DisplayName("재요청하면 옛 재설정 링크는 쓸 수 없고, 비밀번호도 그대로다 (AUTH-7-TC010)")
     void newResetRequestInvalidatesPreviousLink() throws Exception {
         String email = unique("invalidate") + "@test.com";
         signup(email, unique("무효화"));
@@ -315,14 +315,14 @@ class AuthAccountRecoveryTest {
         String firstToken = mailSender.tokenFromLastMailTo(email);
         resetRequest(email).andExpect(status().isOk());
 
-        reset(firstToken, "new-password-1234")
+        reset(firstToken, "new-password-1234!")
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("AUTH009"));
-        login(email, "password123").andExpect(status().isOk());
+        login(email, "password123!").andExpect(status().isOk());
     }
 
     @Test
-    @DisplayName("재요청해도 가장 최근 링크는 그대로 쓸 수 있다 (저장 순서 회귀 방지)")
+    @DisplayName("재요청해도 가장 최근 링크는 그대로 쓸 수 있다 (저장 순서 회귀 방지) (AUTH-7-TC007)")
     void latestResetLinkStillWorksAfterReissue() throws Exception {
         String email = unique("latest") + "@test.com";
         signup(email, unique("최신링크"));
@@ -330,15 +330,14 @@ class AuthAccountRecoveryTest {
 
         resetRequest(email).andExpect(status().isOk());
         resetRequest(email).andExpect(status().isOk());
-        // 소진을 save 뒤에 넣는 실수를 하면 방금 만든 이 토큰도 같이 죽어 여기서 400이 난다.
         String secondToken = mailSender.tokenFromLastMailTo(email);
 
-        reset(secondToken, "new-password-1234").andExpect(status().isOk());
-        login(email, "new-password-1234").andExpect(status().isOk());
+        reset(secondToken, "new-password-1234!").andExpect(status().isOk());
+        login(email, "new-password-1234!").andExpect(status().isOk());
     }
 
     @Test
-    @DisplayName("무효화는 요청한 유저 범위에만 적용되고 다른 유저의 링크는 건드리지 않는다")
+    @DisplayName("무효화는 요청한 유저 범위에만 적용되고 다른 유저의 링크는 건드리지 않는다 (AUTH-7-TC008)")
     void resetInvalidationIsScopedToRequestingUser() throws Exception {
         String emailA = unique("scope-a") + "@test.com";
         String emailB = unique("scope-b") + "@test.com";
@@ -348,15 +347,14 @@ class AuthAccountRecoveryTest {
 
         resetRequest(emailB).andExpect(status().isOk());
         String tokenB = mailSender.tokenFromLastMailTo(emailB);
-        // A의 재요청이 WHERE userId 조건 없이 전체를 소진하면 B의 토큰도 죽는다.
         resetRequest(emailA).andExpect(status().isOk());
 
-        reset(tokenB, "new-password-1234").andExpect(status().isOk());
-        login(emailB, "new-password-1234").andExpect(status().isOk());
+        reset(tokenB, "new-password-1234!").andExpect(status().isOk());
+        login(emailB, "new-password-1234!").andExpect(status().isOk());
     }
 
     @Test
-    @DisplayName("재설정 메일 본문에 이전 링크가 무효화된다는 안내가 들어가고, 토큰 추출도 그대로 된다")
+    @DisplayName("재설정 메일 본문에 이전 링크가 무효화된다는 안내가 들어가고, 토큰 추출도 그대로 된다 (AUTH-7-TC009)")
     void resetMailWarnsThatOlderLinksExpire() throws Exception {
         String email = unique("warn") + "@test.com";
         signup(email, unique("안내문구"));
@@ -366,14 +364,11 @@ class AuthAccountRecoveryTest {
 
         assertThat(mailSender.lastTo(email).orElseThrow().body())
                 .contains("이전 링크는 사용할 수 없습니다");
-        // 안내 문구를 링크 뒤에 붙이면 tokenFromLastMailTo가 문구까지 토큰으로 읽어 깨진다.
-        reset(mailSender.tokenFromLastMailTo(email), "new-password-1234").andExpect(status().isOk());
+        reset(mailSender.tokenFromLastMailTo(email), "new-password-1234!").andExpect(status().isOk());
     }
 
-    // ---------- 이메일 정규화 (입력만 — 기존 데이터 정리는 D-17(#45)로 미룸) ----------
-
     @Test
-    @DisplayName("대소문자만 바꿔 재설정을 요청해도 같은 계정으로 취급해 한도를 공유한다")
+    @DisplayName("대소문자만 바꿔 재설정을 요청해도 같은 계정으로 취급해 한도를 공유한다 (AUTH-7-TC014)")
     void resetRateLimitIgnoresEmailCase() throws Exception {
         String email = unique("case") + "@test.com";
         signup(email, unique("대소문자"));
@@ -383,7 +378,6 @@ class AuthAccountRecoveryTest {
         resetRequest(email).andExpect(status().isOk());
         resetRequest(upper).andExpect(status().isOk());
         resetRequest(email).andExpect(status().isOk());
-        // 대소문자를 또 바꿔도 같은 계정의 4번째 요청이라 한도에 걸려야 한다.
         resetRequest(upper)
                 .andExpect(status().isTooManyRequests())
                 .andExpect(jsonPath("$.error.code").value("AUTH010"));
@@ -392,33 +386,23 @@ class AuthAccountRecoveryTest {
     }
 
     @Test
-    @DisplayName("가입 시 이메일은 소문자로 저장되고, 인증 메일도 그 주소로 간다")
+    @DisplayName("가입 시 이메일은 소문자로 저장되고, 인증 메일도 그 주소로 간다 (AUTH-1-TC003)")
     void signupStoresLowerCasedEmail() throws Exception {
         String normalized = unique("casemix") + "@test.com";
         String mixedCase = normalized.substring(0, normalized.indexOf('@')).toUpperCase(Locale.ROOT) + "@Test.com";
 
         signup(mixedCase, unique("대소문자가입"));
 
-        // 조회는 대소문자 무시 콜레이션이라 찾아지는 것만으로는 부족하다 — 저장된 문자열 자체를 비교한다.
         assertThat(userRepository.findByEmailAndDeletedAtIsNull(normalized).orElseThrow().getEmail())
                 .isEqualTo(normalized);
         assertThat(mailSender.sentTo(normalized)).hasSize(1);
     }
 
-    // ---------- 만료 ----------
-
-    /**
-     * 만료는 시계를 앞당길 수 없어 이미 지난 expiresAt을 가진 행을 직접 넣어 확인한다.
-     *
-     * TTL 자체(24시간·30분)는 서비스 상수라 여기서 값을 검증하지는 못한다. 다만 만료 판정이
-     * 실제로 걸리는지는 확인해야 한다 — isUsable에서 expiresAt 비교가 빠져도 나머지 테스트는
-     * 전부 통과하기 때문이다.
-     */
     private String issueExpiredVerificationToken(String email) {
         Long userId = userRepository.findByEmailAndDeletedAtIsNull(email).orElseThrow().getId();
         String raw = SecureToken.generate();
         emailVerificationTokenRepository.save(EmailVerificationToken.issue(
-                userId, JwtTokenProvider.hash(raw), Instant.now().minusSeconds(1)));
+                userId, JwtTokenProvider.hash(raw), LONG_AGO));
         return raw;
     }
 
@@ -426,12 +410,12 @@ class AuthAccountRecoveryTest {
         Long userId = userRepository.findByEmailAndDeletedAtIsNull(email).orElseThrow().getId();
         String raw = SecureToken.generate();
         passwordResetTokenRepository.save(PasswordResetToken.issue(
-                userId, JwtTokenProvider.hash(raw), Instant.now().minusSeconds(1)));
+                userId, JwtTokenProvider.hash(raw), LONG_AGO));
         return raw;
     }
 
     @Test
-    @DisplayName("만료된 인증 토큰은 거부된다")
+    @DisplayName("만료된 인증 토큰은 거부된다 (AUTH-6-TC003)")
     void expiredVerificationTokenIsRejected() throws Exception {
         String email = unique("expired-verify") + "@test.com";
         signup(email, unique("만료인증"));
@@ -442,23 +426,20 @@ class AuthAccountRecoveryTest {
     }
 
     @Test
-    @DisplayName("만료된 재설정 토큰은 거부되고 비밀번호도 그대로다")
+    @DisplayName("만료된 재설정 토큰은 거부되고 비밀번호도 그대로다 (AUTH-7-TC004)")
     void expiredResetTokenIsRejected() throws Exception {
         String email = unique("expired-reset") + "@test.com";
         signup(email, unique("만료재설정"));
 
-        reset(issueExpiredResetToken(email), "new-password-1234")
+        reset(issueExpiredResetToken(email), "new-password-1234!")
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("AUTH009"));
 
-        // 400을 주면서 비밀번호는 바꿔버리면 최악이므로 로그인으로 확인한다.
-        login(email, "password123").andExpect(status().isOk());
+        login(email, "password123!").andExpect(status().isOk());
     }
 
-    // ---------- 발송 제한 ----------
-
     @Test
-    @DisplayName("재설정 요청은 주소당 시간당 3통까지고, 넘으면 AUTH010")
+    @DisplayName("재설정 요청은 주소당 시간당 3통까지고, 넘으면 AUTH010 (AUTH-7-TC012)")
     void resetRequestIsRateLimitedPerAddress() throws Exception {
         String email = unique("flood") + "@test.com";
         signup(email, unique("폭주"));
@@ -471,13 +452,36 @@ class AuthAccountRecoveryTest {
                 .andExpect(status().isTooManyRequests())
                 .andExpect(jsonPath("$.error.code").value("AUTH010"));
 
-        // 제한에 걸린 요청은 메일을 만들지 않아야 한다. 429만 주고 메일은 나가면
-        // 메일함 폭격도 공급자 쿼터 소모도 그대로다.
         assertThat(mailSender.sentTo(email)).hasSize(3);
     }
 
     @Test
-    @DisplayName("가입되지 않은 주소도 똑같이 제한된다 (429 여부로 가입을 알 수 없다)")
+    @DisplayName("재설정 요청은 주소를 바꿔 가며 보내도 IP당 시간당 20번까지다 (AUTH-7, AUTH-M31)")
+    void resetRequestIsRateLimitedPerIp() throws Exception {
+        for (int attempt = 1; attempt <= 20; attempt++) {
+            resetRequest(unique("ip-flood") + "@test.com").andExpect(status().isOk());
+        }
+
+        resetRequest(unique("ip-flood") + "@test.com")
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.error.code").value("AUTH010"));
+    }
+
+    @Test
+    @DisplayName("메일 발송 횟수는 이메일 원문 대신 해시로, 한 시간 동안만 기억한다 (AUTH-7)")
+    void mailCounterHoldsHashedEmailForOneHour() throws Exception {
+        String email = unique("counter-key") + "@test.com";
+        String counterKey = "auth:mail-rate:v1:reset:addr:" + JwtTokenProvider.hash(email);
+
+        resetRequest(email).andExpect(status().isOk());
+
+        assertThat(redisTemplate.opsForValue().get(counterKey)).isEqualTo("1");
+        assertThat(redisTemplate.getExpire(counterKey, TimeUnit.SECONDS)).isBetween(3590L, 3600L);
+        assertThat(redisTemplate.keys("*" + email + "*")).isEmpty();
+    }
+
+    @Test
+    @DisplayName("가입되지 않은 주소도 똑같이 제한된다 (429 여부로 가입을 알 수 없다) (AUTH-7-TC013)")
     void rateLimitDoesNotRevealWhetherAccountExists() throws Exception {
         String registered = unique("limited-known") + "@test.com";
         String unregistered = unique("limited-unknown") + "@test.com";
@@ -489,8 +493,6 @@ class AuthAccountRecoveryTest {
             resetRequest(unregistered).andExpect(status().isOk());
         }
 
-        // 계정 조회보다 제한 검사가 앞에 있어야 여기서 두 응답이 같다. 순서가 뒤집히면
-        // 없는 주소는 계속 200이고 있는 주소만 429가 되어, 이 API가 다시 가입 여부 조회기가 된다.
         String forRegistered = resetRequest(registered)
                 .andExpect(status().isTooManyRequests()).andReturn().getResponse().getContentAsString();
         String forUnregistered = resetRequest(unregistered)
@@ -500,7 +502,7 @@ class AuthAccountRecoveryTest {
     }
 
     @Test
-    @DisplayName("인증 메일 재발송도 계정당 시간당 3통까지다")
+    @DisplayName("인증 메일 재발송도 계정당 시간당 3통까지다 (AUTH-6-TC006)")
     void verificationResendIsRateLimited() throws Exception {
         String email = unique("resend-limit") + "@test.com";
         MvcResult signedUp = signup(email, unique("재발송제한"));
@@ -521,7 +523,7 @@ class AuthAccountRecoveryTest {
     }
 
     @Test
-    @DisplayName("회원가입은 IP당 시간당 20회까지고, 넘으면 AUTH010이며 계정도 메일도 만들지 않는다")
+    @DisplayName("회원가입은 IP당 시간당 20회까지고, 넘으면 AUTH010이며 계정도 메일도 만들지 않는다 (AUTH-1-TC006)")
     void signupIsRateLimitedPerIp() throws Exception {
         String floodingIp = "203.0.113.10";
         String registered = unique("signup-flood") + "@test.com";
@@ -531,13 +533,10 @@ class AuthAccountRecoveryTest {
                     .andExpect(status().isCreated());
         }
 
-        // 이미 가입된 주소도 409가 아니라 429여야 한다 — 중복 검사가 제한보다 앞이면 한도를 넘긴 뒤에도
-        // 409/201 차이로 가입 여부를 무제한 조회할 수 있다.
         signupFrom(floodingIp, registered, unique("중복시도"))
                 .andExpect(status().isTooManyRequests())
                 .andExpect(jsonPath("$.error.code").value("AUTH010"));
 
-        // X-Forwarded-For는 믿지 않는다 — 믿으면 헤더 값만 바꿔 한도를 우회한다(AuthController.clientIp).
         mockMvc.perform(post("/api/auth/signup")
                         .with(request -> {
                             request.setRemoteAddr(floodingIp);
@@ -546,7 +545,7 @@ class AuthAccountRecoveryTest {
                         .header("X-Forwarded-For", "198.51.100.7")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"email":"%s","password":"password123","nickname":"%s"}
+                                {"email":"%s","password":"password123!","nickname":"%s"}
                                 """.formatted(unique("signup-xff") + "@test.com", unique("헤더우회"))))
                 .andExpect(status().isTooManyRequests());
 
@@ -555,11 +554,9 @@ class AuthAccountRecoveryTest {
                 .andExpect(status().isTooManyRequests())
                 .andExpect(jsonPath("$.error.code").value("AUTH010"));
 
-        // 429로 끝난 가입은 계정도 인증 메일도 남기지 않는다(트랜잭션 롤백 · 메일은 커밋 후 발송이 전제).
         assertThat(userRepository.existsByEmail(blocked)).isFalse();
         assertThat(mailSender.sentTo(blocked)).isEmpty();
 
-        // 제한은 IP별이다 — 한 IP가 막혔다고 다른 사용자의 가입까지 막히면 안 된다.
         signupFrom("203.0.113.20", unique("signup-other-ip") + "@test.com", unique("다른IP"))
                 .andExpect(status().isCreated());
     }
@@ -572,20 +569,20 @@ class AuthAccountRecoveryTest {
                 })
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                        {"email":"%s","password":"password123","nickname":"%s"}
+                        {"email":"%s","password":"password123!","nickname":"%s"}
                         """.formatted(email, nickname)));
     }
 
     @Test
-    @DisplayName("없는 재설정 토큰은 AUTH009로 거부된다")
+    @DisplayName("없는 재설정 토큰은 AUTH009로 거부된다 (AUTH-7-TC003)")
     void unknownResetTokenIsRejected() throws Exception {
-        reset("this-token-never-existed", "new-password-1234")
+        reset("this-token-never-existed", "new-password-1234!")
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("AUTH009"));
     }
 
     @Test
-    @DisplayName("새 비밀번호가 8자 미만이면 걸러지고, 그때 토큰은 아직 살아 있다")
+    @DisplayName("새 비밀번호가 8자 미만이면 걸러지고, 그때 토큰은 아직 살아 있다 (AUTH-7-TC005)")
     void resetRejectsWeakPasswordWithoutBurningToken() throws Exception {
         String email = unique("weak") + "@test.com";
         signup(email, unique("약한"));
@@ -594,10 +591,32 @@ class AuthAccountRecoveryTest {
         resetRequest(email).andExpect(status().isOk());
         String token = mailSender.tokenFromLastMailTo(email);
 
-        // 가입과 같은 제약(8자 이상). 여기만 느슨하면 재설정이 정책 우회 통로가 된다.
-        reset(token, "short").andExpect(status().isBadRequest());
+        for (String weak : new String[]{"short", "12345678", "abcd1234"}) {
+            reset(token, weak)
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error.code").value("C001"));
+        }
 
-        // 검증에서 튕긴 요청이 토큰을 태우면 사용자는 아무 잘못 없이 링크를 다시 받아야 한다.
-        reset(token, "new-password-1234").andExpect(status().isOk());
+        reset(token, "new-password-1234!").andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("재설정하는 새 비밀번호도 72바이트까지만 받고, 넘어서 거절된 링크는 아직 살아 있다 (AUTH-7, AUTH-M32)")
+    void resetRejectsPasswordOver72Bytes() throws Exception {
+        String exactly72Bytes = "가".repeat(23) + "a1!";
+        String email = unique("reset-bytes") + "@test.com";
+        signup(email, unique("긴비번"));
+        mailSender.clear();
+        resetRequest(email).andExpect(status().isOk());
+        String token = mailSender.tokenFromLastMailTo(email);
+
+        reset(token, exactly72Bytes + "b")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("C001"))
+                .andExpect(jsonPath("$.error.fieldErrors[0].message")
+                        .value("비밀번호가 너무 깁니다. 한글은 한 글자가 3바이트로 계산됩니다."));
+
+        reset(token, exactly72Bytes).andExpect(status().isOk());
+        login(email, exactly72Bytes).andExpect(status().isOk());
     }
 }
