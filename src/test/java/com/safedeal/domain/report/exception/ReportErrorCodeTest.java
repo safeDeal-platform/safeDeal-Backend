@@ -9,7 +9,6 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** 공개한 에러 코드는 이름·번호·상태가 바뀌면 클라이언트 분기가 조용히 틀어진다. 여기서 고정한다. */
 class ReportErrorCodeTest {
 
     @Test

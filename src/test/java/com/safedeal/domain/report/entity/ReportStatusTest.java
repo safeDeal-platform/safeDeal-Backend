@@ -5,7 +5,6 @@ import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** 전이표가 정책과 어긋나면 종결된 신고가 되살아나거나 검토 중인 신고가 사라진다. 여기서 고정한다. */
 class ReportStatusTest {
 
     @Test

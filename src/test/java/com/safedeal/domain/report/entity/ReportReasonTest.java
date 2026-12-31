@@ -5,7 +5,6 @@ import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** 사유×대상 매트릭스가 정책과 어긋나면 엉뚱한 신고가 접수된다. 정책 표를 그대로 고정한다. */
 class ReportReasonTest {
 
     @Test

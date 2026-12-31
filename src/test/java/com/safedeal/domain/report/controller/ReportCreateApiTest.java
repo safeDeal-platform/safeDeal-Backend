@@ -17,11 +17,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/**
- * POST /api/reports를 시큐리티 필터·컨트롤러·서비스·DB까지 끝까지 통과시킨다. 인증 없음(401)은
- * 필터가 있어야만 확인되므로 여기서 본다. 인증은 로컬 개발 헤더({@code X-Dev-User-Id})로 채운다
- * ({@code ApiContractTest}와 같은 방식).
- */
 @AutoConfigureMockMvc
 class ReportCreateApiTest extends ReportCreateIntegrationSupport {
 

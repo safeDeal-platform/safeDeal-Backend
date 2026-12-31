@@ -52,16 +52,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * 신고 접수 한 번의 시도(트랜잭션 경계) — POST /api/reports. 리포지토리·한도 카운터는 목이다.
- *
- * <p>기본 상황({@link #setUp()}): 신고자 20은 정상 계정이고, 판매자 30의 ACTIVE 매물(10)과
- * 신고자가 구매자로 참여한 채팅방(77)이 있으며, 그 방에 판매자가 보낸 메시지(500)가 있다.
- * 같은 사유의 기존 신고는 없고, 하루 한도는 남아 있다.
- *
- * <p>거절 케이스는 전부 {@link #assertRejected}로 확인한다 — 에러 코드와 함께 "저장·부활을 하지 않았고
- * 하루 한도도 차감하지 않았다"(RPT-C42, Q2)까지 본다.
- */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class ReportCreatorTest {
@@ -73,7 +63,6 @@ class ReportCreatorTest {
     @Mock UserRepository userRepository;
     @Mock ReportDailyLimiter dailyLimiter;
     @Mock PublicIdGenerator publicIdGenerator;
-    /** 서비스가 읽는 시계. 기본값 {@link MutableClock#DEFAULT}에 멈춰 있어 시각을 정확히 단언할 수 있다(CLK-02·CLK-03). */
     @Spy MutableClock clock = new MutableClock();
 
     @InjectMocks ReportCreator reportCreator;
@@ -105,9 +94,6 @@ class ReportCreatorTest {
         when(reportRepository.save(any(Report.class))).thenAnswer(invocation -> invocation.getArgument(0));
     }
 
-    // ── 픽스처 ──────────────────────────────────────────────
-
-    /** 계정 조회 방법(삭제 포함/제외)에 상관없이 같은 상태가 보이도록 둘 다 맞춰 둔다. */
     private void givenUser(Long id, UserStatus status, boolean withdrawn) {
         User user = User.createLocal("u" + id + "@safedeal.test", "hash", "user" + id);
         ReflectionTestUtils.setField(user, "id", id);
@@ -128,7 +114,6 @@ class ReportCreatorTest {
         return listing;
     }
 
-    /** 매물 조회 방법(삭제 포함/제외)에 상관없이 같은 매물이 보이도록 맞춰 둔다. */
     private void givenListing(Listing listing) {
         when(listingRepository.findByPublicId(LISTING_PUBLIC_ID)).thenReturn(Optional.of(listing));
         when(listingRepository.findByPublicIdIncludingDeleted(LISTING_PUBLIC_ID)).thenReturn(Optional.of(listing));
@@ -136,13 +121,6 @@ class ReportCreatorTest {
                 .thenReturn(listing.isDeleted() ? Optional.empty() : Optional.of(listing));
     }
 
-    /**
-     * 같은 신고자·매물·사유(FRAUD)의 기존 신고.
-     *
-     * <p>부활 전 잠금 재조회는 {@code refreshForUpdate}(행 잠금 + DB 값으로 새로 읽기, RPT-C51)가 같은 행을
-     * 돌려주게 둔다. 호출 여부는 검증하지 않는다 — 잠금이 실제로 직렬화하고 옛 값을 쓰지 않는지는
-     * {@code ReportCreateConcurrencyTest}가 실제 DB로 증명한다.
-     */
     private Report givenExisting(ReportStatus status) {
         Report existing = existing(status);
         when(reportRepository.findByReporterIdAndTargetTypeAndTargetIdAndReasonCode(
@@ -151,7 +129,6 @@ class ReportCreatorTest {
         return existing;
     }
 
-    /** 잠금 재조회 결과. 구현은 {@code refreshForUpdate}의 반환값으로 판정해야 한다. */
     private void givenLockedView(Report report) {
         when(reportRepository.refreshForUpdate(any(Report.class))).thenReturn(report);
     }
@@ -192,8 +169,6 @@ class ReportCreatorTest {
     private void assertRejected(ReportCreateRequest request, ErrorCode expected) {
         assertRejected(REPORTER, request, expected);
     }
-
-    // ── 정상 ──────────────────────────────────────────────
 
     @Test
     @DisplayName("RPT-C01 남의 ACTIVE 매물을 사기로 신고하면 RECEIVED로 저장되고 피신고자는 판매자다")
@@ -262,7 +237,7 @@ class ReportCreatorTest {
     @Test
     @DisplayName("RPT-C04 같은 대상에 다른 사유의 신고가 이미 있어도 새 사유는 별도 행으로 저장된다")
     void differentReasonIsSavedAsNewRow() {
-        givenExisting(ReportStatus.RECEIVED); // FRAUD
+        givenExisting(ReportStatus.RECEIVED);
 
         reportCreator.receive(REPORTER, listingRequest(ReportReason.SPAM, null));
 
@@ -281,8 +256,6 @@ class ReportCreatorTest {
 
         assertThat(savedReport().getTargetId()).isEqualTo(ROOM_ID);
     }
-
-    // ── 대상 검증 ──────────────────────────────────────────────
 
     @Test
     @DisplayName("RPT-C06 본인 매물은 신고할 수 없다 - 400(RPT006)")
@@ -380,7 +353,7 @@ class ReportCreatorTest {
     @DisplayName("RPT-C18 반대 방향: 판매자가 신고했는데 방 상대(구매자)가 정지됐으면 409(RPT007)")
     void suspendedBuyerReportedBySellerIsAlreadySanctioned() {
         when(chatMessageRepository.existsByIdAndRoomIdAndSenderId(600L, ROOM_ID, REPORTER)).thenReturn(true);
-        givenUser(REPORTER, UserStatus.SUSPENDED, false); // 이 테스트에서 20은 신고자가 아니라 피신고자(구매자)
+        givenUser(REPORTER, UserStatus.SUSPENDED, false);
 
         assertRejected(SELLER, chatRequest(ReportReason.ABUSE, 600L), ReportErrorCode.TARGET_ALREADY_SANCTIONED);
     }
@@ -434,8 +407,6 @@ class ReportCreatorTest {
         assertRejected(listingRequest(ReportReason.FRAUD, null), CommonErrorCode.RESOURCE_NOT_FOUND);
     }
 
-    // ── 증거 메시지·사유 ──────────────────────────────────────────────
-
     @Test
     @DisplayName("RPT-C11 채팅 신고에 증거 메시지 id가 없으면 400(RPT005)")
     void chatWithoutEvidenceIsRejected() {
@@ -445,8 +416,6 @@ class ReportCreatorTest {
     @Test
     @DisplayName("RPT-C12 증거 메시지가 다른 방 소속이면 400(RPT005)")
     void evidenceFromOtherRoomIsRejected() {
-        // 목으로는 "다른 방에 있다"를 표현할 수 없다 — 이 방(77) 기준 조회가 없다고 답하는 것만 둔다.
-        // 실제 방 불일치는 ChatMessageEvidenceLookupTest(쿼리)와 ReportCreateIntegrationTest(끝까지)가 재현한다.
         assertRejected(chatRequest(ReportReason.ABUSE, 700L), ReportErrorCode.INVALID_EVIDENCE_MESSAGE);
     }
 
@@ -484,8 +453,6 @@ class ReportCreatorTest {
     void abuseOnListingIsRejected() {
         assertRejected(listingRequest(ReportReason.ABUSE, null), ReportErrorCode.REASON_NOT_ALLOWED_FOR_TARGET);
     }
-
-    // ── 상세 내용 경계 ──────────────────────────────────────────────
 
     @Test
     @DisplayName("RPT-C20 상세 내용이 정확히 1,000자면 그대로 저장된다")
@@ -530,8 +497,6 @@ class ReportCreatorTest {
         verify(reportRepository).reviveCancelled(eq(EXISTING_REPORT_ID), eq(" 다시 신고 "), isNull(), any(Instant.class));
     }
 
-    // ── 하루 한도 ──────────────────────────────────────────────
-
     @Test
     @DisplayName("RPT-C24 한도 카운터가 통과시키면(10번째까지) 저장된다")
     void withinDailyLimitIsSaved() {
@@ -568,8 +533,6 @@ class ReportCreatorTest {
         verify(dailyLimiter, never()).tryAcquire(any(), any());
     }
 
-    // ── 신고자 권한 ──────────────────────────────────────────────
-
     @Test
     @DisplayName("RPT-C29 정지(SUSPENDED)된 신고자는 403(C006) (Q7)")
     void suspendedReporterIsForbidden() {
@@ -593,8 +556,6 @@ class ReportCreatorTest {
 
         assertRejected(listingRequest(ReportReason.FRAUD, null), AuthErrorCode.INVALID_TOKEN);
     }
-
-    // ── 중복·부활 ──────────────────────────────────────────────
 
     @Test
     @DisplayName("RPT-C31 같은 사유의 신고가 접수(RECEIVED) 상태면 409(RPT001)")
@@ -639,7 +600,7 @@ class ReportCreatorTest {
 
         ArgumentCaptor<Instant> now = ArgumentCaptor.forClass(Instant.class);
         verify(reportRepository).reviveCancelled(eq(EXISTING_REPORT_ID), eq("다시 신고"), isNull(), now.capture());
-        assertThat(now.getValue()).isAfter(previousReceivedAt); // 접수 시각을 새로 찍는다(큐 정렬 기준)
+        assertThat(now.getValue()).isAfter(previousReceivedAt);
         verify(reportRepository, never()).save(any());
         assertThat(response).isEqualTo(new ReportCreateResponse(
                 EXISTING_REPORT_PUBLIC_ID, ReportStatus.RECEIVED, now.getValue()));
@@ -664,7 +625,7 @@ class ReportCreatorTest {
         Report existing = givenExisting(ReportStatus.CANCELLED);
         Instant lockAcquiredAt = MutableClock.DEFAULT.plusSeconds(5);
         when(reportRepository.refreshForUpdate(any(Report.class))).thenAnswer(invocation -> {
-            clock.advance(Duration.ofSeconds(5)); // 잠금을 기다리는 사이 시간이 흐른다
+            clock.advance(Duration.ofSeconds(5));
             return existing;
         });
         when(reportRepository.reviveCancelled(any(), any(), any(), any())).thenReturn(1);
@@ -680,7 +641,7 @@ class ReportCreatorTest {
     @DisplayName("RPT-C38 잠금 재조회에서 다른 요청이 이미 되살린 것(RECEIVED)이 보이면 409(RPT001) - UPDATE·한도 차감 없음")
     void revivedByOtherRequestIsDuplicate() {
         givenExisting(ReportStatus.CANCELLED);
-        givenLockedView(existing(ReportStatus.RECEIVED)); // 첫 조회는 CANCELLED, 잠금 재조회는 RECEIVED
+        givenLockedView(existing(ReportStatus.RECEIVED));
 
         assertRejected(listingRequest(ReportReason.FRAUD, null), ReportErrorCode.DUPLICATE_ACTIVE_REPORT);
     }
